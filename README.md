@@ -30,6 +30,28 @@
 
 Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
 
+## Codex and dashboard port
+
+The Codex transport and the dashboard started in the [SmallTV-ultra-mod fork](https://github.com/msdxlab/SmallTV-ultra-mod).
+
+Select **Dashboard** in **Display** for the minute clock, current weather,
+next day or night forecast, and both quota feeds. Yellow shows usage above
+the fraction of the quota window that has elapsed. The **Dashboard** tab
+previews the layout and configures weather and Codex. It uses the device
+location and time zone from **Display → Clock & night mode**.
+
+The existing SmallTV tray helper can keep sending Claude readings to
+`/api/usage` and Codex readings to `/api/usage2`. For a separate Codex sender,
+install `httpx`, sign in to the Codex CLI, and run
+`python tools/codexmeter.py --push-to <clock-address>`. The weather source can
+use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
+
+Build the ESP8266 test image with `pio run -e smalltv_noupdate`. Its firmware
+is in `.pio/build/smalltv_noupdate/firmware.bin`. That build disables GitHub
+self-updates so a later upstream release cannot replace the port. Export the
+old settings before a hardware migration. The port reads the older dashboard
+settings and migrates its weather coordinates to the shared device location.
+
 <p align="center">
   <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
 </p>

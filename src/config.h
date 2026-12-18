@@ -149,6 +149,8 @@
 #define MODE_THEME     6             // declarative installed clock faces
 #define MODE_HA        5             // Home Assistant screens pushed over MQTT
 #define MODE_RAIN      7             // live rain radar (RainViewer)
+#define MODE_CODEX     8
+#define MODE_ALL       9             // clock, weather and both account meters
 #define DEFAULT_MODE MODE_STOCKS
 #define DEFAULT_CAROUSEL_SEC 30      // per-mode dwell in carousel
 
@@ -269,6 +271,9 @@
 #endif
 #ifndef WITH_USAGE
 #define WITH_USAGE 1
+#endif
+#ifndef WITH_ACCOUNT_DASHBOARD
+#define WITH_ACCOUNT_DASHBOARD WITH_USAGE
 #endif
 #ifndef WITH_RADAR
 #define WITH_RADAR 1

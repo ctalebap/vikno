@@ -17,7 +17,7 @@ const saveAllCode=between('function saveAll(){','function saveWifi(){');
 // ---- Status tab ----
 function statusRows(s){
  const els={};
- const el=id=>els[id]||(els[id]={id,textContent:'',innerHTML:'',className:'',href:''});
+ const el=id=>id==='accountPreview'?null:els[id]||(els[id]={id,textContent:'',innerHTML:'',className:'',href:''});
  const ctx={$:el,C:{},window:{},statusTimer:0,
   sunNowText:()=>null,fmtUp:()=>'1m',radarLine:()=>'',wgLine:()=>'',
   setTimeout,clearTimeout};

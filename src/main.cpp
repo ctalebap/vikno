@@ -38,6 +38,10 @@
 #if WITH_USAGE
 #include "UsageMode.h"
 #endif
+#if WITH_ACCOUNT_DASHBOARD
+#include "features/codex/CodexMode.h"
+#include "features/dash/DashMode.h"
+#endif
 #if WITH_RADAR
 #include "RadarMode.h"
 #endif
@@ -59,6 +63,10 @@ static DisplayMode* kModes[] = {
 #endif
 #if WITH_USAGE
   &g_usageMode,
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+  &g_codexMode,
+  &g_dashMode,
 #endif
 #if WITH_RADAR
   &g_radarMode,
@@ -86,6 +94,10 @@ static bool carouselHas(const Settings& s, const DisplayMode* m) {
   switch (m->modeConst()) {
     case MODE_STOCKS: return s.carouselTicker;
     case MODE_USAGE:  return s.carouselUsage;
+#if WITH_ACCOUNT_DASHBOARD
+    case MODE_CODEX:  return s.carouselCodex;
+    case MODE_ALL:    return s.carouselAll;
+#endif
     case MODE_RADAR:  return s.carouselRadar;
 #if WITH_RAIN
     case MODE_RAIN:   return s.carouselRain;
@@ -155,6 +167,10 @@ bool appCarouselHasPage(const Settings& s) {
 }
 
 static Settings g_settings;
+#if WITH_ACCOUNT_DASHBOARD
+static const char* g_screenId = "";
+const char* appScreenId() { return g_screenId; }
+#endif
 static String   g_resetReason;        // why the chip last reset (diagnostics)
 static bool     g_safeMode = false;   // last reset was an exception -> don't re-enter the crash
 static char     g_epcStr[16] = "";
@@ -588,6 +604,9 @@ void loop() {
 
   DisplayMode* m = activeMode(g_settings);
   if (m) {
+#if WITH_ACCOUNT_DASHBOARD
+    g_screenId = m->id();
+#endif
     if (restore) m->wake(g_settings);
     m->service(g_settings);
   }

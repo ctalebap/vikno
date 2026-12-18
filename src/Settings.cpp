@@ -148,6 +148,42 @@ void UsageSettings::fromJson(JsonObjectConst o) {
   if (o["hide5h"].is<bool>())          hide5h = o["hide5h"];
 }
 
+#if WITH_ACCOUNT_DASHBOARD
+void WeatherSettings::setDefaults() {
+  webhookUrl = city = "";
+  pollSec = 900;
+  enabled = showHumidity = format24h = true;
+  unitsF = false;
+}
+
+void WeatherSettings::toJson(JsonObject o) const {
+  o["enabled"] = enabled;
+  o["webhookUrl"] = webhookUrl;
+  o["city"] = city;
+  o["pollSec"] = pollSec;
+  o["unitsF"] = unitsF;
+  o["showHumidity"] = showHumidity;
+  o["format24h"] = format24h;
+}
+
+void WeatherSettings::fromJson(JsonObjectConst o) {
+  if (o["enabled"].is<bool>()) enabled = o["enabled"];
+  if (o["webhookUrl"].is<const char*>()) {
+    webhookUrl = o["webhookUrl"].as<String>();
+    webhookUrl.trim();
+  }
+  if (o["source"] == "direct") webhookUrl = "";   // older dashboard settings
+  if (o["city"].is<const char*>()) {
+    city = o["city"].as<String>();
+    city.remove(10);
+  }
+  if (o["pollSec"].is<int>()) pollSec = constrain(o["pollSec"].as<int>(), 300, 21600);
+  if (o["unitsF"].is<bool>()) unitsF = o["unitsF"];
+  if (o["showHumidity"].is<bool>()) showHumidity = o["showHumidity"];
+  if (o["format24h"].is<bool>()) format24h = o["format24h"];
+}
+#endif
+
 // ===========================================================================
 // Clock / night mode slice
 // ===========================================================================
@@ -600,6 +636,11 @@ void Settings::setDefaults() {
 
   ticker.setDefaults();
   usage.setDefaults();
+#if WITH_ACCOUNT_DASHBOARD
+  codex.setDefaults();
+  weather.setDefaults();
+  carouselCodex = carouselAll = false;
+#endif
   radar.setDefaults();
   rain.setDefaults();
   ha.setDefaults();
@@ -684,7 +725,9 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
 
   // Mode + shared HTTP/display
   root["themeId"] = s.themeId;
-  root["mode"]              = (s.mode == MODE_THEME)    ? "theme"
+  root["mode"]              = (s.mode == MODE_ALL)      ? "all"
+                            : (s.mode == MODE_CODEX)    ? "codex"
+                            : (s.mode == MODE_THEME)    ? "theme"
                             : (s.mode == MODE_RAIN)     ? "rain"
                             : (s.mode == MODE_RADAR)    ? "radar"
                             : (s.mode == MODE_USAGE)    ? "usage"
@@ -706,6 +749,12 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
   // Feature slices
   s.ticker.toJson(root["ticker"].to<JsonObject>());
   s.usage.toJson(root["usage"].to<JsonObject>());
+#if WITH_ACCOUNT_DASHBOARD
+  root["carouselCodex"] = s.carouselCodex;
+  root["carouselAll"] = s.carouselAll;
+  s.codex.toJson(root["codex"].to<JsonObject>());
+  s.weather.toJson(root["weather"].to<JsonObject>());
+#endif
   s.radar.toJson(root["radar"].to<JsonObject>());
   s.rain.toJson(root["rain"].to<JsonObject>());
   s.ha.toJson(root["ha"].to<JsonObject>(), includeSecrets);
@@ -762,7 +811,9 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
 
   if (root["mode"].is<const char*>()) {
     String m = root["mode"].as<String>();
-    s.mode = m.equalsIgnoreCase("theme")    ? MODE_THEME
+    s.mode = m.equalsIgnoreCase("all")      ? MODE_ALL
+           : m.equalsIgnoreCase("codex")    ? MODE_CODEX
+           : m.equalsIgnoreCase("theme")    ? MODE_THEME
            : m.equalsIgnoreCase("rain")     ? MODE_RAIN
            : m.equalsIgnoreCase("radar")    ? MODE_RADAR
            : m.equalsIgnoreCase("usage")    ? MODE_USAGE
@@ -807,6 +858,23 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   // HA has no legacy flat layout either; only apply when its object is present.
   if (root["ha"].is<JsonObjectConst>()) s.ha.fromJson(root["ha"].as<JsonObjectConst>());
   if (root["clock"].is<JsonObjectConst>()) s.clock.fromJson(root["clock"].as<JsonObjectConst>());
+#if WITH_ACCOUNT_DASHBOARD
+  if (root["carouselCodex"].is<bool>()) s.carouselCodex = root["carouselCodex"];
+  if (root["carouselAll"].is<bool>()) s.carouselAll = root["carouselAll"];
+  if (root["codex"].is<JsonObjectConst>()) s.codex.fromJson(root["codex"].as<JsonObjectConst>());
+  if (root["weather"].is<JsonObjectConst>()) {
+    JsonObjectConst weather = root["weather"].as<JsonObjectConst>();
+    s.weather.fromJson(weather);
+    // Old dashboard exports store the location under weather. Explicit
+    // device coordinates take precedence, including a deliberate reset to 0,0.
+    JsonObjectConst clock = root["clock"].as<JsonObjectConst>();
+    if (s.clock.lat == 0 && s.clock.lon == 0 && clock["lat"].isNull() && clock["lon"].isNull() &&
+        weather["lat"].is<float>() && weather["lon"].is<float>()) {
+      s.clock.lat = constrain(weather["lat"].as<float>(), -90.0f, 90.0f);
+      s.clock.lon = constrain(weather["lon"].as<float>(), -180.0f, 180.0f);
+    }
+  }
+#endif
   if (root["display"].is<JsonObjectConst>()) s.display.fromJson(root["display"].as<JsonObjectConst>());
   if (root["wg"].is<JsonObjectConst>()) s.wg.fromJson(root["wg"].as<JsonObjectConst>());
   if (root["auth"].is<JsonObjectConst>()) s.auth.fromJson(root["auth"].as<JsonObjectConst>());

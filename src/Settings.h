@@ -73,6 +73,19 @@ struct UsageSettings {
   void fromJson(JsonObjectConst o);
 };
 
+#if WITH_ACCOUNT_DASHBOARD
+struct WeatherSettings {
+  String webhookUrl;    // empty selects the direct Open-Meteo feed
+  String city;
+  uint16_t pollSec;
+  bool enabled, unitsF, showHumidity, format24h;
+
+  void setDefaults();
+  void toJson(JsonObject o) const;
+  void fromJson(JsonObjectConst o);
+};
+#endif
+
 // ---- Clock / night mode slice (device-wide) --------------------------------
 struct ClockSettings {
   String   tz;            // IANA display name, e.g. "Europe/Rome" (UI round-trip)
@@ -246,6 +259,9 @@ struct Settings {
   // --- Carousel (mode == MODE_CAROUSEL): dwell + which features rotate ---
   uint16_t carouselSec;
   bool carouselTicker, carouselUsage, carouselRadar, carouselHa, carouselTheme, carouselRain;
+#if WITH_ACCOUNT_DASHBOARD
+  bool carouselCodex, carouselAll;
+#endif
 
   // --- Shared HTTP / display ---
   uint16_t httpTimeout; // ms
@@ -257,6 +273,10 @@ struct Settings {
   // --- Feature slices ---
   TickerSettings  ticker;
   UsageSettings   usage;
+#if WITH_ACCOUNT_DASHBOARD
+  UsageSettings   codex;
+  WeatherSettings weather;
+#endif
   RadarSettings   radar;
   RainSettings    rain;
   HaSettings      ha;        // MQTT broker for HA screens

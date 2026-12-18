@@ -19,6 +19,11 @@
 #include "BuildInfo.h"
 #include "StockClient.h"
 #include "UsageClient.h"
+#if WITH_ACCOUNT_DASHBOARD
+#include "CodexClient.h"
+#include "WeatherClient.h"
+extern const char* appScreenId();
+#endif
 #if WITH_RADAR
 #include "RadarClient.h"
 #endif
@@ -127,8 +132,8 @@ static bool guardRequest() {
 // is never sent over a plain-HTTP LAN. Two deliberate exceptions:
 //   - the captive-portal probes, which a phone fires before anyone can type a
 //     password and which only ever redirect,
-//   - /api/usage, the daemon's push endpoint, which has no way to carry
-//     credentials and only writes the numbers on the screen.
+//   - /api/usage and /api/usage2, the LAN daemon push endpoints, which
+//     only write the numbers on the screen.
 //
 // On the ESP8266 the Digest check is ours (DigestAuth.h), not the library's: the
 // library keeps ONE nonce for the whole server and replaces it on every 401, so a
@@ -301,6 +306,8 @@ static void handleGetConfig() {
   JsonObject feat = root["features"].to<JsonObject>();
   feat["ticker"] = (bool)WITH_TICKER;
   feat["usage"]  = (bool)WITH_USAGE;
+  feat["codex"]  = (bool)WITH_ACCOUNT_DASHBOARD;
+  feat["dashboard"] = (bool)WITH_ACCOUNT_DASHBOARD;
   feat["radar"]  = (bool)WITH_RADAR;
   feat["rain"]   = (bool)WITH_RAIN;
   feat["ha"]     = (bool)WITH_HA;
@@ -410,6 +417,47 @@ __attribute__((noinline)) static void statusReadings(smalltv::PieceWriter<128>& 
   themeUploadReading(heap, blk);
   smalltv::writeStatusUpload(out, heap, blk);
 #endif
+}
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+template <class Data>
+static void statusMeter(smalltv::PieceWriter<128>& out, const char* key,
+                        const Data& d, bool fresh) {
+  using smalltv::statusout::member;
+  member(out, key, d.valid);
+  member(out, PSTR(",\"fresh\":"), fresh);
+  member(out, PSTR(",\"error\":"), d.error);
+  member(out, PSTR(",\"s\":"), d.sessionPct);
+  member(out, PSTR(",\"sr\":"), d.sessionResetMin);
+  member(out, PSTR(",\"w\":"), d.weeklyPct);
+  member(out, PSTR(",\"wr\":"), d.weeklyResetMin);
+  smalltv::jsonout::raw(out, PSTR("}"));
+}
+
+__attribute__((noinline)) static void statusDashboard(smalltv::PieceWriter<128>& out) {
+  using smalltv::statusout::member;
+  member(out, PSTR(",\"screen\":"), appScreenId());
+  statusMeter(out, PSTR(",\"claude\":{\"valid\":"), usageGet(),
+              usageFresh(S->usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
+  statusMeter(out, PSTR(",\"codex\":{\"valid\":"), codexGet(),
+              codexFresh(S->codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
+  const WeatherData& wx = weatherGet();
+  member(out, PSTR(",\"wx\":{\"valid\":"), wx.valid);
+  member(out, PSTR(",\"error\":"), wx.error);
+  member(out, PSTR(",\"stage\":"), weatherLastStage());
+  member(out, PSTR(",\"code\":"), weatherLastCode());
+  if (wx.valid) {
+    member(out, PSTR(",\"temp\":"), wx.tempNow);
+    member(out, PSTR(",\"hum\":"), wx.humidity);
+    member(out, PSTR(",\"kind\":"), wx.kind);
+    member(out, PSTR(",\"isDay\":"), wx.isDay);
+    if (wx.nextValid) {
+      member(out, PSTR(",\"next\":{\"temp\":"), wx.nextTemp);
+      member(out, PSTR(",\"kind\":"), wx.nextKind);
+      smalltv::jsonout::raw(out, PSTR("}"));
+    }
+  }
+  smalltv::jsonout::raw(out, PSTR("}"));
 }
 #endif
 static void handleStatus() {
@@ -537,6 +585,9 @@ static void handleStatus() {
     if (rainWindNow(*S, dir, kmh)) { rn.windDir = dir; rn.windKmh = (uint16_t)lroundf(kmh); }
   }
   smalltv::writeStatusRain(out, rn);
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+  statusDashboard(out);
 #endif
   smalltv::writeStatusEnd(out);
   // A piece the client did not take ended the reply and gave the connection
@@ -766,6 +817,11 @@ static void handleRefresh() {
 #if WITH_RAIN
   rainForceRefresh();
 #endif
+#if WITH_ACCOUNT_DASHBOARD
+  usageForceRefresh();
+  codexForceRefresh();
+  weatherForceRefresh();
+#endif
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -839,6 +895,14 @@ static void handleUsagePush() {
   server.send(ok ? 200 : 400, "application/json",
               ok ? "{\"ok\":true}" : "{\"ok\":false}");
 }
+
+#if WITH_ACCOUNT_DASHBOARD
+static void handleCodexPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && codexApply(server.arg("plain"));
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+#endif
 
 // Prompt activity from Claude Code hooks: /api/activity?state=running|done|idle.
 // A query argument rather than JSON so a hook is a single curl with no quoting.
@@ -1072,6 +1136,9 @@ void webPortalBegin(Settings& settings) {
   server.on("/api/checkupdate", HTTP_GET, handleCheckUpdate);
   server.on("/api/selfupdate", HTTP_POST, handleSelfUpdate);
   server.on("/api/usage", HTTP_POST, handleUsagePush);   // daemon pushes usage here
+#if WITH_ACCOUNT_DASHBOARD
+  server.on("/api/usage2", HTTP_POST, handleCodexPush);
+#endif
   server.on("/api/activity", HTTP_POST, handleActivity); // Claude Code hooks
 #if WITH_HA
   server.on("/api/ha/clear", HTTP_POST, handleHaClear);  // purge HA screens (device + broker retained)

@@ -56,7 +56,7 @@ vm.runInContext(code, context);
   assert.equal(nodes.locLon.value, '-71.1851');
 
   // the hints name every setting that starts NTP, and do not overstate night mode
-  assert.match(html, /enable night mode, the sun schedule, a theme clock, or WireGuard to start NTP/);
+  assert.match(html, /enable night mode, the sun schedule, a theme clock, Dashboard, or WireGuard to start NTP/);
   assert.ok(!html.includes('it overrides the brightness and auto-brightness above.'),
     'night-mode hint must not say it always overrides');
   assert.match(html, /except when the sun schedule below is on: then its "When night mode is also on" choice decides/);
