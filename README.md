@@ -46,11 +46,16 @@ install `httpx`, sign in to the Codex CLI, and run
 `python tools/codexmeter.py --push-to <clock-address>`. The weather source can
 use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
 
-Build the ESP8266 test image with `pio run -e smalltv_noupdate`. Its firmware
-is in `.pio/build/smalltv_noupdate/firmware.bin`. That build disables GitHub
-self-updates so a later upstream release cannot replace the port. Export the
-old settings before a hardware migration. The port reads the older dashboard
-settings and migrates its weather coordinates to the shared device location.
+Build the focused ESP8266 image with `pio run -e smalltv_dashboard`. It keeps
+the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
+brightness. It leaves out theme clocks, Home Assistant, notification overlays
+and rain radar. Its firmware is in `.pio/build/smalltv_dashboard/firmware.bin`.
+The System tab identifies it with a `-dashboard` version suffix. GitHub
+self-updates are disabled for this image.
+
+Export the old settings before a hardware migration. The port reads the older
+dashboard settings and migrates its weather coordinates to the shared device
+location.
 
 <p align="center">
   <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
