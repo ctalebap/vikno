@@ -19,6 +19,7 @@ static constexpr uint16_t TRACK = 0x2124;
 static constexpr int CLAUDE_Y = 106;
 static constexpr int CODEX_Y = 175;
 static constexpr int ROW_STEP = 34;
+static constexpr int WEEK_MINUTES = 7 * 24 * 60;
 
 static void text(Arduino_GFX& g, int x, int y, int size, uint16_t color,
                  const char* value, int width, int heightScale = 0) {
@@ -54,20 +55,26 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
   char countdown[12];
   strlcpy(countdown, unavailable, sizeof(countdown));
   int filled = 0;
-  int onPace = 0;
+  int pace = 0;
   if (available) {
     used = constrain(used, 0.0f, 100.0f);
     snprintf(percent, sizeof(percent), "%3d%%", (int)lroundf(used));
     formatReset(reset, countdown, sizeof(countdown));
     filled = (int)lroundf(used * barWidth / 100.0f);
     int elapsed = windowMinutes - constrain(reset, 0, windowMinutes);
-    onPace = min(filled, (int)lroundf(barWidth * (float)elapsed / windowMinutes));
+    pace = (int)lroundf(barWidth * (float)elapsed / windowMinutes);
   }
+  int onPace = min(filled, pace);
   text(g, 27, y, 3, C_WHITE, percent, 4);
   if (onPace) g.fillRect(barX, y, onPace, barHeight, brand);
   if (filled > onPace) g.fillRect(barX + onPace, y, filled - onPace, barHeight, C_YELLOW);
   if (filled < barWidth)
     g.fillRect(barX + filled, y, barWidth - filled, barHeight, TRACK);
+  if (windowMinutes == WEEK_MINUTES && filled < pace) {
+    constexpr int tickHeight = 7;
+    g.drawFastVLine(barX + min(pace, barWidth - 1),
+                    y + (barHeight - tickHeight) / 2, tickHeight, MUTED);
+  }
   text(g, 167, y, 2, C_WHITE, countdown, 6, 3);
 }
 
@@ -76,7 +83,7 @@ static void drawMeter(Arduino_GFX& g, int y, uint16_t color,
                       int sessionReset, float weekly, int weeklyReset) {
   const char* unavailable = fresh ? "--" : error ? "error" : "wait";
   drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable);
-  drawRow(g, y + ROW_STEP, "7d", fresh, weekly, weeklyReset, 7 * 24 * 60, color, unavailable);
+  drawRow(g, y + ROW_STEP, "7d", fresh, weekly, weeklyReset, WEEK_MINUTES, color, unavailable);
 }
 
 static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDay) {

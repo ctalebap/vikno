@@ -57,7 +57,13 @@ void clockReapply(const Settings& s) {
 #else
   const bool dashboard = false;
 #endif
-  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) && !themeOnScreen && !dashboard) return;
+  // The calendar can say nothing without the date: it waits for the clock
+  // before its first download.
+  const bool calendarInUse = WITH_CALENDAR &&
+      (s.mode == MODE_CALENDAR || (s.mode == MODE_CAROUSEL && s.carouselCalendar));
+  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) &&
+      !themeOnScreen && !dashboard && !calendarInUse)
+    return;
   if (!s_ntpStarted || s.clock.tzPosix != s_armedTz) clockBegin(s);
 }
 
