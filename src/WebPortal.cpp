@@ -21,6 +21,7 @@
 #include "UsageClient.h"
 #if WITH_ACCOUNT_DASHBOARD
 #include "CodexClient.h"
+#include "features/dash/DashMode.h"
 #include "WeatherClient.h"
 extern const char* appScreenId();
 #endif
@@ -441,6 +442,7 @@ static void statusMeter(smalltv::PieceWriter<128>& out, const char* key,
 __attribute__((noinline)) static void statusDashboard(smalltv::PieceWriter<128>& out) {
   using smalltv::statusout::member;
   member(out, PSTR(",\"screen\":"), appScreenId());
+  member(out, PSTR(",\"plan\":"), dashboardPlan());
   statusMeter(out, PSTR(",\"claude\":{\"valid\":"), usageGet(),
               usageFresh(S->usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
   statusMeter(out, PSTR(",\"codex\":{\"valid\":"), codexGet(),
@@ -929,6 +931,12 @@ static void handleCodexPush() {
   bool ok = server.hasArg("plain") && codexApply(server.arg("plain"));
   server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
 }
+
+static void handlePlanPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && dashboardPlanApply(server.arg("plain"));
+  server.send(ok ? 200 : 400, "text/plain", ok ? "OK" : "Invalid plan");
+}
 #endif
 
 // Prompt activity from Claude Code hooks: /api/activity?state=running|done|idle.
@@ -1165,6 +1173,7 @@ void webPortalBegin(Settings& settings) {
   server.on("/api/usage", HTTP_POST, handleUsagePush);   // daemon pushes usage here
 #if WITH_ACCOUNT_DASHBOARD
   server.on("/api/usage2", HTTP_POST, handleCodexPush);
+  server.on("/api/plan", HTTP_POST, handlePlanPush);
 #endif
   server.on("/api/activity", HTTP_POST, handleActivity); // Claude Code hooks
 #if WITH_HA

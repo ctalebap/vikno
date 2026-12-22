@@ -11,6 +11,31 @@
 
 DashMode g_dashMode;
 
+// One character per six minutes starting at 08:00, then icon and duration.
+static char plan[125];
+static uint32_t planAt;
+static bool planChanged;
+
+bool dashboardPlanApply(const String& body) {
+  if (body.length() < 121 || body.length() > 124) return false;
+  for (int i = 0; i < 120; ++i) {
+    if (body[i] < '0' || body[i] > '3') return false;
+  }
+  if (!body[120] || !strchr("-wdrse", body[120])) return false;
+  for (unsigned i = 121; i < body.length(); ++i) {
+    if (!body[i] || !strchr("0123456789mh+", body[i])) return false;
+  }
+  planChanged = planChanged || body != dashboardPlan();
+  body.toCharArray(plan, sizeof(plan));
+  planAt = millis();
+  return true;
+}
+
+const char* dashboardPlan() {
+  if (millis() - planAt > 150000UL) plan[0] = 0;
+  return plan;
+}
+
 static constexpr uint16_t AMBER = 0xFD20;
 static constexpr uint16_t CLAUDE = 0xDBAA;
 static constexpr uint16_t CODEX = 0x150F;
@@ -131,6 +156,61 @@ static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDa
   }
 }
 
+static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
+  const char* data = dashboardPlan();
+  g.fillRect(2, 78, 120, 20, C_BLACK);
+  if (!*data || data[0] == '3') {
+    text(g, 2, 81, 2, MUTED, city.c_str(), 10);
+  } else {
+    for (int i = 0; i < 120; ++i) {
+      bool tentative = data[i] == '1';
+      uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
+      g.drawFastVLine(2 + i, 82, 10, color);
+      if (tentative) g.drawFastVLine(2 + i, 84, 6, i % 4 < 2 ? 0xF590 : 0x89E4);
+    }
+    for (int x : {2, 42, 82, 121}) g.drawFastVLine(x, 93, 3, MUTED);
+    if (minute >= 480 && minute < 1200)
+      g.fillRect(2 + min(118, (minute - 480) / 6), 79, 2, 16, C_WHITE);
+  }
+  g.fillRect(182, 73, 58, 24, C_BLACK);
+  if (!*data || data[120] == '-') return;
+  char icon = data[120];
+  uint16_t color = 0x74FF;
+  if (icon == 'w') {
+    color = 0x8F35;
+    g.fillCircle(192, 76, 2, color);
+    g.drawLine(191, 79, 188, 88, color);
+    g.drawLine(184, 85, 191, 79, color);
+    g.drawLine(191, 79, 197, 84, color);
+    g.drawLine(189, 86, 184, 94, color);
+    g.drawLine(189, 86, 194, 89, color);
+    g.drawFastVLine(194, 89, 6, color);
+  } else if (icon == 's') {
+    color = AMBER;
+    g.fillCircle(191, 84, 5, color);
+    for (int i = 0; i < 8; ++i) {
+      float a = i * PI / 4;
+      g.drawLine(191 + round(7 * cos(a)), 84 + round(7 * sin(a)),
+                 191 + round(9 * cos(a)), 84 + round(9 * sin(a)), color);
+    }
+  } else if (icon == 'd') {
+    g.fillTriangle(191, 75, 185, 86, 197, 86, color);
+    g.fillCircle(191, 87, 6, color);
+    g.drawLine(185, 93, 198, 78, C_BLACK);
+    g.drawLine(184, 93, 197, 78, C_BLACK);
+    g.drawLine(185, 95, 200, 78, color);
+  } else if (icon == 'e') {
+    drawMiniIcon(&g, 191, 85, WX_RAIN, true);
+  } else {
+    g.fillCircle(191, 85, 9, color);
+    g.fillRect(182, 86, 19, 10, C_BLACK);
+    g.drawFastVLine(191, 75, 18, color);
+    g.drawLine(191, 92, 188, 94, color);
+    g.drawLine(188, 94, 186, 92, color);
+  }
+  text(g, 204, 77, 2, color, data + 121, 3);
+}
+
 static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool haveTime,
                        bool redrawIcon) {
   const WeatherSettings& weather = s.weather;
@@ -150,7 +230,7 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
   text(g, 2, 3, 4, AMBER, time, 5, 5);
   text(g, 100, 43, 2, MUTED, suffix, 2, 1);
   text(g, 2, 53, 2, C_WHITE, date, 10, 3);
-  text(g, 2, 81, 2, MUTED, weather.city.c_str(), 10);
+  drawPlan(g, weather.city, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
 
   char temp[10] = "";
   char humidity[8] = "";
@@ -194,11 +274,12 @@ void DashMode::service(const Settings& s) {
   bool haveTime = clockNow(now);
   uint32_t uptime = millis();
   int32_t minute = haveTime ? now.tm_yday * 1440 + now.tm_hour * 60 + now.tm_min : -1;
-  if (!needRender_ && minute == lastMinute_ &&
+  if (!needRender_ && !planChanged && minute == lastMinute_ &&
       (haveTime || uptime - lastDrawMs_ < 60000UL)) return;
 
   Arduino_GFX* g = gfxDev();
   if (!g) return;
+  planChanged = false;
   if (needRender_) {
     g->fillScreen(C_BLACK);
     g->drawFastHLine(2, 100, TFT_WIDTH - 4, TRACK);

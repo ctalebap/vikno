@@ -26,3 +26,6 @@ class DashMode : public DisplayMode {
 };
 
 extern DashMode g_dashMode;
+
+bool dashboardPlanApply(const String& body);
+const char* dashboardPlan();
