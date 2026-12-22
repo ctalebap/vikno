@@ -71,9 +71,10 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
   if (filled < barWidth)
     g.fillRect(barX + filled, y, barWidth - filled, barHeight, TRACK);
   if (windowMinutes == WEEK_MINUTES && filled < pace) {
-    constexpr int tickHeight = 7;
-    g.drawFastVLine(barX + min(pace, barWidth - 1),
-                    y + (barHeight - tickHeight) / 2, tickHeight, MUTED);
+    constexpr int tickHeight = 17;
+    int tickWidth = min(2, barWidth - filled);
+    g.fillRect(barX + min(pace, barWidth - tickWidth),
+               y + (barHeight - tickHeight) / 2, tickWidth, tickHeight, MUTED);
   }
   text(g, 167, y, 2, C_WHITE, countdown, 6, 3);
 }

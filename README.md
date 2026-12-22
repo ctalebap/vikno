@@ -48,8 +48,8 @@ use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
 
 Build the focused ESP8266 image with `pio run -e smalltv_dashboard`. It keeps
 the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
-brightness. It leaves out the stock ticker, theme clocks, Home Assistant,
-notification overlays and rain radar. Its firmware is in
+brightness. It leaves out the stock ticker, plane radar, theme clocks, Home
+Assistant, notification overlays and rain radar. Its firmware is in
 `.pio/build/smalltv_dashboard/firmware.bin`.
 The System tab identifies it with a `-dashboard` version suffix. GitHub
 self-updates are disabled for this image.

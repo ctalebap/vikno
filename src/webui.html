@@ -1127,7 +1127,8 @@ function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable){
  c.fillStyle=brand;c.fillRect(101,y,onPace,21);
  c.fillStyle='#ff0';c.fillRect(101+onPace,y,filled-onPace,21);
  if(windowMinutes===7*24*60&&filled<pace){
-  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,61),y+7,1,7);
+  var tickWidth=Math.min(2,62-filled);
+  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,62-tickWidth),y+2,tickWidth,17);
  }
  mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,3);
 }
