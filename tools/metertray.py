@@ -17,6 +17,7 @@ import webbrowser
 import httpx
 from PIL import Image, ImageDraw
 from pystray import Icon, Menu, MenuItem
+from zeroconf import ServiceBrowser, Zeroconf
 
 import codexmeter
 from dayplanner import Planner, open_feeds
@@ -44,6 +45,30 @@ def save_bar_mode(mode):
         temporary.replace(PREFERENCES)
     except OSError as exc:
         log.warning("Could not save the tray bar mode (%s)", type(exc).__name__)
+
+
+def find_clocks(seconds=6):
+    """Names of the Vikno clocks on this network, such as vikno.local."""
+    found = {}
+
+    def changed(zeroconf, service_type, name, state_change):
+        info = zeroconf.get_service_info(service_type, name, timeout=3000)
+        version = (info.properties.get(b"ver") or b"").decode() if info else ""
+        if version.endswith("-dashboard"):
+            found[info.server.rstrip(".")] = True
+
+    zeroconf = Zeroconf()
+    try:
+        ServiceBrowser(zeroconf, codexmeter.MDNS_TYPE, handlers=[changed])
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            time.sleep(0.2)
+            if found:   # allow a second one a moment to answer
+                deadline = min(deadline, time.monotonic() + 1.5)
+                time.sleep(1.5)
+    finally:
+        zeroconf.close()
+    return sorted(found)
 
 
 def reset_text(minutes):
@@ -165,13 +190,21 @@ def make_icon(bars=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--clock", required=True, help="Clock hostname or IP address")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--clock", help="Clock hostname or IP address")
+    target.add_argument("--find", action="store_true", help="List the clocks on this network and exit")
+    parser.add_argument("--claude", dest="claude_helper", action="store_const",
+                        const=Path(__file__).resolve().parent / "clawdmeter",
+                        help="Read Claude usage with the bundled helper")
     parser.add_argument("--claude-helper", type=Path,
-                        help="Directory containing clawdmeter_daemon.py; leave out without Claude")
+                        help="Read Claude usage with the clawdmeter_daemon.py in this directory")
     parser.add_argument("--claude-bin", type=Path,
                         help="Directory containing the native Claude Code executable")
     parser.add_argument("--no-codex", action="store_true", help="Do not read Codex usage")
     args = parser.parse_args()
+    if args.find:
+        print("\n".join(find_clocks()))
+        return
 
     if args.claude_bin:
         os.environ["PATH"] = str(args.claude_bin.resolve()) + os.pathsep + os.environ.get("PATH", "")

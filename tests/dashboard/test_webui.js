@@ -48,6 +48,12 @@ assert.equal(draw('2'.repeat(120)+'-','2026-12-23 09:00').slot(9)[0].color,'#384
 for(const plan of ['','3'.repeat(180)+'-'])
  assert.ok(draw(plan,'2026-12-23 12:00').texts.some(t=>t.s==='Kyiv'));
 
+{ // A new clock without a location shows where to set it up.
+ const texts=[],c=new Proxy({measureText:()=>({width:1}),fillText:s=>texts.push(s)},{get:(t,k)=>t[k]||(()=>{}),set:()=>true});
+ page.mdrawAll(c,{ip:'192.0.2.7'},{weather:{},clock:{lat:0,lon:0}});assert.ok(texts.includes('192.0.2.7'));
+ texts.length=0;page.mdrawAll(c,{ip:'192.0.2.7'},{weather:{},clock:{lat:1,lon:2}});assert.ok(!texts.includes('192.0.2.7'));
+}
+
 // ---- layouts for zero to three accounts ----
 function accounts(set,st){
  const rects=[],texts=[],stack=[];let ox=0,oy=0;

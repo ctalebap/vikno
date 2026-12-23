@@ -27,6 +27,7 @@ static int minuteOfDay = -1;
 uint32_t millis() { return 1000; }
 Arduino_GFX* gfxDev() { return &display; }
 uint16_t gfxTint(uint16_t c) { return c; }
+String netIP() { return "192.168.100.200"; }
 bool clockNow(struct tm& out) {
   if (minuteOfDay < 0) return false;
   out = tm();
@@ -137,6 +138,11 @@ static void day(int accounts) {
   weather.valid = false;
   minuteOfDay = 0;   // new data shows with the next minute
   update(s, false);
+  s.weather.city = "";   // a new clock shows its address
+  minuteOfDay = 1;
+  update(s, false);
+  minuteOfDay = 2;
+  update(s, true);
 }
 
 int main() {

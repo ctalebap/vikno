@@ -5,6 +5,7 @@
 #include <math.h>
 #include "Gfx.h"
 #include "Clock.h"
+#include "Net.h"
 #include "WeatherClient.h"
 #include "UsageClient.h"
 #include "CodexClient.h"
@@ -216,17 +217,22 @@ static void drawOutdoorIcon(Arduino_GFX& g, char icon, int centerY, uint16_t col
   }
 }
 
-static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
+static void drawPlan(Arduino_GFX& g, const Settings& s, int minute) {
   const char* data = dashboardPlan();
   bool tomorrow = *data && data[strlen(data) - 1] == 't';
   bool noPlan = !*data || data[0] == '3';
-  int kind = noPlan ? 0 : tomorrow ? 1000 + planSlots : planSlots;
+  // A new clock tells where to set it up.
+  bool isNew = noPlan && !s.weather.city.length() && s.clock.lat == 0 && s.clock.lon == 0;
+  int kind = isNew ? 1 : noPlan ? 0 : tomorrow ? 1000 + planSlots : planSlots;
   if (kind != stripKind) {
     stripKind = kind;
     g.fillRect(2, top + 65, PLAN_SLOTS, 34, C_BLACK);
   }
-  if (noPlan) {
-    text(g, 2, top + 81, 2, MUTED, city.c_str(), 10);
+  if (isNew) {
+    text(g, 2, top + 65, 2, MUTED, "SET UP AT", 9, 1);
+    text(g, 2, top + 77, 2, C_WHITE, netIP().c_str(), 15);
+  } else if (noPlan) {
+    text(g, 2, top + 81, 2, MUTED, s.weather.city.c_str(), 10);
   } else {
     int width = planSlots;
     int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
@@ -312,7 +318,7 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
   g.setTextBound(0, 0, TFT_WIDTH, TFT_HEIGHT);
   text(g, 100, top + 39, 2, MUTED, suffix, 2, 1);
   text(g, 2, top + 47, 2, C_WHITE, date, 10);
-  drawPlan(g, weather.city, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
+  drawPlan(g, s, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
 
   char humidity[8] = "";
   bool showNext = showWeather && wx.nextValid;

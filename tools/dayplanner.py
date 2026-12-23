@@ -1,6 +1,7 @@
 """Merge private calendars locally and send only availability and weather to SmallTV."""
 
 from datetime import datetime, timedelta
+import json
 import logging
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import recurring_ical_events
 
 
 FEEDS = Path.home() / ".smalltv-calendars.txt"
+CLOCK_COPY = Path.home() / ".smalltv-clock.json"  # Last settings read from the clock.
 FORECAST = "https://api.open-meteo.com/v1/forecast"
 FIELDS = ("apparent_temperature", "wind_speed_10m", "wind_gusts_10m",
           "precipitation_probability", "precipitation", "cloud_cover", "is_day")
@@ -177,6 +179,35 @@ def retry_delay(failures):
     return min(60, 2 ** min(failures - 1, 6)) if failures else 60
 
 
+def clock_settings(client, base):
+    """The location, time zone and features of the clock.
+
+    A web password hides the settings page from this app too. It then uses the
+    settings it last saw, so the calendar and walks go on.
+    """
+    response = client.get(base + "/api/config")
+    if response.status_code == 401:
+        try:
+            saved = json.loads(CLOCK_COPY.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            saved = {}
+        if saved.get("base") != base:
+            raise PermissionError("The clock has a password")
+        return saved
+    response.raise_for_status()
+    config = response.json()
+    clock = config["clock"]
+    settings = {"base": base, "clock": {key: clock.get(key) for key in ("tz", "lat", "lon")},
+                "features": config.get("features", {})}
+    text = json.dumps(settings)
+    try:
+        if not CLOCK_COPY.exists() or CLOCK_COPY.read_text(encoding="utf-8") != text:
+            CLOCK_COPY.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        logging.warning("Could not keep the clock settings (%s)", type(exc).__name__)
+    return settings
+
+
 class Planner:
     def __init__(self, base):
         self.base = base
@@ -269,10 +300,8 @@ class Planner:
         with httpx.Client(timeout=12, trust_env=False) as client:
             while not stop.is_set():
                 try:
-                    response = client.get(self.base + "/api/config")
-                    response.raise_for_status()
-                    config = response.json()
-                    features = config.get("features", {})
+                    config = clock_settings(client, self.base)
+                    features = config["features"]
                     plan = self.sample(client, config["clock"], features.get("widePlan", False),
                                        features.get("tomorrowPlan", False))
                     client.post(self.base + "/api/plan", content=plan,
@@ -281,7 +310,8 @@ class Planner:
                 except Exception as exc:
                     failures += 1
                     logging.warning("Day planner unavailable (%s)", type(exc).__name__)
-                    self.summary = "Check clock settings or firmware"
+                    self.summary = ("Remove the clock's password once, so this app can read its location"
+                                    if isinstance(exc, PermissionError) else "Check clock settings or firmware")
                 if stop.is_set():
                     return
                 update()

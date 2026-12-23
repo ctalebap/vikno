@@ -1,0 +1,77 @@
+# Install Vikno
+
+Vikno has two parts: the firmware on the clock, and an optional Windows tray app
+that adds your calendar, walk suggestions and AI usage. Without the tray app the
+clock still shows the time and the weather.
+
+You need a GeekMagic SmallTV with an ESP8266 and a 2.4 GHz Wi-Fi network.
+
+## 1. Put the firmware on the clock
+
+This replaces the stock firmware, which is not published. To be able to go back,
+[save a copy first](src/content/docs/getting-started/flashing.md#uart-header-for-recovery-or-a-direct-install).
+
+1. Find the clock's address on its screen or in its settings.
+2. Open `http://<address>/update` and upload `vikno-firmware.bin`.
+3. Keep the clock powered until it restarts.
+
+If the page says **Not Enough Space** (SmallTV-ultra and its copies), install
+`smalltv-mod-loader.bin` first and upload `vikno-firmware.bin` through it. See
+[the loader steps](src/content/docs/getting-started/flashing.md#smalltv-ultra-stock-updater-says-not-enough-space).
+
+If the clock already runs smalltv-mod, upload the file on its **System** tab.
+
+## 2. Connect it to Wi-Fi
+
+1. On your phone, join the Wi-Fi network `SmallTV-Setup`. A setup page opens; if
+   not, go to `http://192.168.4.1`.
+2. Choose your Wi-Fi network, type its password and save. The clock restarts.
+3. The clock shows **SET UP AT** and an address. Open it in a browser and search
+   for your city. This sets the weather, the time zone and the walk times.
+
+## 3. Add the tray app (Windows)
+
+You need Python 3.10 or newer. If you do not have it:
+
+```powershell
+winget install Python.Python.3.13
+```
+
+Then download this project and double-click `tools\install-tray.cmd`. It finds
+the clock, asks which accounts to show, and starts the app at every sign-in. It
+needs no administrator rights.
+
+To add calendars, right-click the Vikno icon in the notification area, choose
+**Edit calendars**, and paste one private iCalendar link per line. In Google
+Calendar the link is under the calendar's settings, **Secret address in iCal
+format**. Anyone with that link can read the calendar, so do not share it.
+
+Set a password for the clock's page only after the tray app has run once. With
+a password set, the app keeps using the last location it read.
+
+### Update or remove it
+
+Run `tools\install-tray.cmd` again from a newer download to update. To remove it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Uninstall
+```
+
+This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
+
+## What leaves your computer
+
+- The tray app reads your calendars on the computer. The clock receives only
+  free and busy times and a walk hint, without titles or attendees.
+- Claude usage is read from Anthropic with the Claude Code sign-in on this
+  computer. Codex usage comes from the Codex app. The clock receives percentages
+  and reset times.
+- The clock and the tray app send your location to Open-Meteo for the weather.
+
+## If something does not work
+
+- **No clock found:** connect the computer and the clock to the same network, or
+  pass the address: `tools\install-tray.cmd -Clock 192.0.2.10`.
+- **No readings:** look in `%USERPROFILE%\.smalltv-meters.log`.
+- **Another task already sends data:** disable that task first. Two senders
+  would overwrite each other.

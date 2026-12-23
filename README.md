@@ -52,17 +52,19 @@ use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
 
 ### Windows tray app
 
-Install the tray requirements in a Python environment that can import the
-Clawdmeter helper, then run the tray from this checkout. Keep both CLIs signed in.
+Double-click `tools\install-tray.cmd`. It finds the clock, sets up the app and
+starts it at sign-in. The [install guide](docs/vikno-install.md) covers the
+firmware, Wi-Fi and calendars too.
+
+To run the tray from this checkout instead:
 
 ```powershell
 python -m pip install -r tools/requirements-tray.txt
-python tools/metertray.py --clock smalltv.local --claude-helper 'C:\path\to\clawdmeter-daemon'
+python tools/metertray.py --clock smalltv.local --claude
 ```
 
-For Task Scheduler, use that environment's `pythonw.exe`, set **Start in** to
-this checkout, and start the arguments with `"tools/metertray.py"`. Use an
-absolute path for `--claude-helper` and for `--claude-bin` when supplied.
+`--claude` uses the bundled copy of clawdmeter-daemon; `--claude-helper` takes the
+path of another one. `--find` lists the clocks on the network.
 
 **Tray bars** selects the five-hour window, weekly window, or whichever has
 higher usage. Yellow marks usage above pace, and the white weekly tick marks
@@ -85,7 +87,7 @@ three. An account appears with its first reading and keeps its place after a
 restart; untick it under **AI usage** on the settings page to hide it. Without
 any account, the clock, weather and calendar move to the middle.
 
-Leave out `--claude-helper` if you do not use Claude. Codex is skipped when its
+Leave out `--claude` if you do not use Claude. Codex is skipped when its
 CLI is not installed, or with `--no-codex`.
 
 Any other service can fill the third place. Send its usage about once a minute:
@@ -114,8 +116,8 @@ web UI, runs its mode, calendar and dashboard checks, and records the image chec
 Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
 to the device hostname shown in its settings. The deploy command checks the
 image, device, and tray task. It uploads the image, waits for the reboot,
-restarts **SmallTV Usage Tray**, and waits for a planner update. Use
-`-TrayTask` if you chose another task name.
+restarts **SmallTV Usage Tray**, and waits for a planner update. If you used
+the installer, add `-TrayTask 'Vikno tray'`.
 
 The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
 the account dashboard, crash recovery, Status diagnostics and sunrise/sunset

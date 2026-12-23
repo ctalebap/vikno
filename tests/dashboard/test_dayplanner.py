@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import logging
 from pathlib import Path
 import sys
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -161,6 +162,64 @@ class PlannerCase(unittest.TestCase):
         plan = self.sample(client)
         self.assertEqual((plan[29:41], plan[-1]), ("0" + "2" * 10 + "0", "t"))
         self.assertEqual(self.sample(client, tomorrow=False)[:180], "0" * 180)
+
+
+class ClockSettingsCase(unittest.TestCase):
+    """A web password hides the settings from the tray app."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.copy = Path(folder.name) / "clock.json"
+        patch = mock.patch.object(dayplanner, "CLOCK_COPY", self.copy)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.locked = False
+
+    def read(self, base="http://clock.test"):
+        def answer(request):
+            if self.locked:
+                return httpx.Response(401)
+            return httpx.Response(200, json={"clock": CLOCK, "features": {"widePlan": True},
+                                             "wifi": [{"ssid": "home-network"}]})
+        with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+            return dayplanner.clock_settings(client, base)
+
+    def test_password_keeps_the_last_settings(self):
+        before = self.read()
+        self.assertEqual(before["clock"], CLOCK)
+        self.assertNotIn("home-network", self.copy.read_text(encoding="utf-8"))
+        self.locked = True
+        self.assertEqual(self.read(), before)
+
+    def test_password_without_a_copy_of_this_clock(self):
+        self.locked = True
+        self.assertRaises(PermissionError, self.read)
+        self.locked = False
+        self.read()
+        self.locked = True
+        self.assertRaises(PermissionError, self.read, "http://other.test")
+
+
+class FindCase(unittest.TestCase):
+    def test_finds_only_dashboard_clocks(self):
+        versions = {"a": b"3.24.0-dashboard", "b": b"3.24.0", "c": None}
+
+        class Zeroconf:
+            def get_service_info(self, kind, name, timeout):
+                return mock.Mock(server=name + ".local.", properties={b"ver": versions[name]})
+
+            def close(self):
+                pass
+
+        def browse(zeroconf, kind, handlers):
+            for name in versions:
+                handlers[0](zeroconf, kind, name, None)
+
+        with mock.patch.object(metertray, "Zeroconf", Zeroconf), \
+             mock.patch.object(metertray, "ServiceBrowser", browse), \
+             mock.patch.object(metertray.time, "sleep"):
+            self.assertEqual(metertray.find_clocks(0.1), ["a.local"])
 
 
 class RulesCase(unittest.TestCase):

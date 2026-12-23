@@ -186,7 +186,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
   <label for="authPass2">New password again</label><input id="authPass2" type="password" autocomplete="new-password">
   <p><button class="btn sec" onclick="savePassword()">Save password</button>
    <button class="btn danger" id="authRemoveBtn" onclick="removePassword()">Remove password</button></p>
-  <small>Protects this page, updates and backups. The tray app can still send its readings.</small>
+  <small>Protects this page, updates and backups. The tray app keeps sending its readings, but it cannot see a new location or time zone while a password is set.</small>
  </div>
  <div class="card"><h2>Restart or reset</h2>
   <button class="btn sec" onclick="reboot()">Restart</button>
@@ -289,7 +289,7 @@ function mdrawAll(c,st,cfg){
 }
 
 function mheader(c,st,cfg){
- var w=cfg.weather||{},wx=st.wx||{};
+ var w=cfg.weather||{},wx=st.wx||{},place=cfg.clock||{};
  var wxOn=w.enabled&&wx.valid;
  var parts=st.time?st.time.split(' '):[];
  var clock='--:--';
@@ -332,6 +332,8 @@ function mheader(c,st,cfg){
   if(!tomorrow&&hour>=firstHour&&hour<firstHour+width/10){
    c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),65,2,24);
   }
+ }else if(!w.city&&!(place.lat||place.lon)){   // a new clock tells where to set it up
+  mtxt(c,'SET UP AT',2,65,2,MC.dim,1);mtxt(c,(st.ip||'').slice(0,15),2,77,2,MC.white);
  }else mtxt(c,(w.city||'').slice(0,10),2,81,2,MC.dim);
  var kind=plan[width];
  var symbol={w:'🚶',d:'💧',r:'☂',s:'☀',e:'🌧'}[kind];

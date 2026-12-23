@@ -48,7 +48,10 @@ gap for a walk.
    day. Before it, about 4,000 pixels went black for a moment every minute.
    Saving settings no longer clears the usage and weather readings.
    Running on the clock since 2026-12-23.
-5. Simplify installation, and keep the clock useful without a PC.
+5. Simplify installation. Built on `vikno/easy-install`: `tools/install-tray.cmd`
+   finds the clock and sets up the tray app, a new clock shows the address of
+   its settings page, and `docs/vikno-install.md` is the guide. Without a PC
+   the clock shows the time and the weather; the calendar still needs the tray app.
 6. Prepare the public repository: README with photos, credits, firmware
    downloads, automated builds and a contributor guide.
 
