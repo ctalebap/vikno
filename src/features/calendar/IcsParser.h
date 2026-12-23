@@ -9,7 +9,7 @@
 //
 // Time zones: a time with a trailing Z (or TZID=UTC/GMT) is UTC; any other
 // TZID, and a floating time, is read in the device's own zone through the
-// caller's `localToEpoch` (mktime on the device, setenv("TZ") in the tests).
+// caller's `localToEpoch` (icsMktime; setenv("TZ") in the tests).
 // VTIMEZONE definitions are not read. Recurring events are expanded in wall
 // time, so a weekly 09:00 meeting stays at 09:00 across a DST change.
 //
@@ -52,6 +52,11 @@
 // time cannot be represented.
 typedef bool (*IcsLocalToEpoch)(int year, int month, int day,
                                 int hour, int minute, int second, int64_t& out);
+// The usual one: mktime in the zone of the C library, with the two hours that
+// it leaves open settled as RFC 5545 3.3.5 asks. A time that occurs twice
+// (clocks going back) is the first of the two; one that is skipped (clocks
+// going forward) counts from the offset before the change.
+bool icsMktime(int y, int mo, int d, int h, int mi, int s, int64_t& out);
 
 struct IcsEvent {
   int64_t start;                 // Unix time

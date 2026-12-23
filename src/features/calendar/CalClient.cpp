@@ -155,16 +155,6 @@ static bool closedFor(Fetch& f, NetClient& st) {
   return millis() - f.closedMs >= CAL_CLOSE_GRACE_MS;
 }
 
-static bool deviceLocal(int y, int mo, int d, int h, int mi, int s, int64_t& out) {
-  struct tm t = {};
-  t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = d;
-  t.tm_hour = h; t.tm_min = mi; t.tm_sec = s; t.tm_isdst = -1;
-  time_t r = mktime(&t);
-  if (r == (time_t)-1) return false;
-  out = (int64_t)r;
-  return true;
-}
-
 static void fetchEnd() {
   if (!g_fetch) return;
   g_fetch->http.end();
@@ -324,7 +314,7 @@ __attribute__((noinline)) static void fetchWebhook(const Settings& s, int64_t no
   const int64_t horizon = now + (int64_t)s.calendar.days * 86400;
   // An answer that is not the contract writes nothing (an empty list is
   // fine): cut short, too slow, or not the contract.
-  int k = calParseWebhook(body.get(), n, now, horizon, s.calendar.showAllDay, deviceLocal, ev, CAL_KEEP);
+  int k = calParseWebhook(body.get(), n, now, horizon, s.calendar.showAllDay, icsMktime, ev, CAL_KEEP);
   if (k < 0) {
     finishFetch(len > 0 && (int32_t)n < len ? CAL_CUT : slow ? CAL_SLOW_SERVER : CAL_NOT_CALENDAR, false);
     return;
@@ -403,7 +393,7 @@ void calService(const Settings& s) {
     fetchWebhook(s, now);
   } else {
     const int64_t horizon = now + (int64_t)s.calendar.days * 86400;
-    if (!g_fetch->parser.begin(now, horizon, deviceLocal, s.calendar.showAllDay)) {
+    if (!g_fetch->parser.begin(now, horizon, icsMktime, s.calendar.showAllDay)) {
       finishFetch(CAL_LOW_HEAP, false);
     } else {
       g_state.stage = CAL_FETCHING;

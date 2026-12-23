@@ -111,18 +111,8 @@ static void testSettings() {
 }
 
 // ---- webhook -------------------------------------------------------------------
-static bool hostLocal(int y, int mo, int d, int h, int mi, int s, int64_t& out) {
-  struct tm t = {};
-  t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = d;
-  t.tm_hour = h; t.tm_min = mi; t.tm_sec = s; t.tm_isdst = -1;
-  time_t r = mktime(&t);
-  if (r == (time_t)-1) return false;
-  out = r;
-  return true;
-}
-
 static int hook(const char* json, int64_t now, IcsEvent* ev, bool allDay = true) {
-  return calParseWebhook(json, strlen(json), now, now + 14 * 86400LL, allDay, hostLocal, ev, CAL_KEEP);
+  return calParseWebhook(json, strlen(json), now, now + 14 * 86400LL, allDay, icsMktime, ev, CAL_KEEP);
 }
 
 static void testWebhook() {

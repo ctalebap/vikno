@@ -4,6 +4,7 @@
 #include <pgmspace.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <new>
 #ifdef ARDUINO
 #include <Arduino.h>
@@ -34,6 +35,31 @@ void icsCivilFromDays(int32_t z, int& y, int& m, int& d) {
   d = doy - (153 * mp + 2) / 5 + 1;
   m = mp < 10 ? mp + 3 : mp - 9;
   y = yoe + era * 400 + (m <= 2);
+}
+
+static int64_t wallSeconds(const struct tm& t) {
+  return (int64_t)icsDaysFromCivil(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday) * 86400 +
+         (int32_t)t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+}
+
+bool icsMktime(int y, int mo, int d, int h, int mi, int s, int64_t& out) {
+  struct tm t = {};
+  t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = d;
+  t.tm_hour = h; t.tm_min = mi; t.tm_sec = s; t.tm_isdst = -1;
+  const int64_t want = wallSeconds(t);
+  time_t r = mktime(&t);
+  if (r == (time_t)-1) return false;
+  const int64_t have = wallSeconds(t);
+  if (have < want) {                 // skipped hour, moved back: move it on
+    r += (time_t)(want - have);
+  } else if (have == want) {         // the same wall time an hour earlier?
+    const time_t before = r - 3600;
+    struct tm b = {};
+    localtime_r(&before, &b);
+    if (wallSeconds(b) == want) r = before;
+  }
+  out = (int64_t)r;
+  return true;
 }
 
 static int64_t floorDiv(int64_t a, int64_t b) {

@@ -20,23 +20,12 @@ static int g_fail = 0, g_pass = 0;
 #define CHECK_EQ(a, b) do { long long _a = (long long)(a), _b = (long long)(b); if (_a == _b) g_pass++; else { g_fail++; fprintf(stderr, "FAIL %s:%d: %s == %s (%lld vs %lld)\n", __FILE__, __LINE__, #a, #b, _a, _b); } } while (0)
 #define CHECK_STR(a, b) do { if (!strcmp((a), (b))) g_pass++; else { g_fail++; fprintf(stderr, "FAIL %s:%d: \"%s\" vs \"%s\"\n", __FILE__, __LINE__, (a), (b)); } } while (0)
 
-// Device-local wall time, as the firmware does it (mktime in $TZ).
-static bool hostLocal(int y, int mo, int d, int h, int mi, int s, int64_t& out) {
-  struct tm t = {};
-  t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = d;
-  t.tm_hour = h; t.tm_min = mi; t.tm_sec = s; t.tm_isdst = -1;
-  time_t r = mktime(&t);
-  if (r == (time_t)-1) return false;
-  out = (int64_t)r;
-  return true;
-}
-
 static int64_t utc(int y, int mo, int d, int h = 0, int mi = 0, int s = 0) {
   return (int64_t)icsDaysFromCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s;
 }
 static int64_t local(int y, int mo, int d, int h = 0, int mi = 0, int s = 0) {
   int64_t t = 0;
-  hostLocal(y, mo, d, h, mi, s, t);
+  icsMktime(y, mo, d, h, mi, s, t);
   return t;
 }
 
@@ -50,7 +39,7 @@ struct Result {
 static Result run(const std::string& ics, int64_t now, int64_t horizon, size_t chunk = 0, uint8_t max = 3) {
   Result r;
   IcsParser p;
-  if (!p.begin(now, horizon, hostLocal)) { fprintf(stderr, "alloc\n"); exit(2); }
+  if (!p.begin(now, horizon, icsMktime)) { fprintf(stderr, "alloc\n"); exit(2); }
   if (!chunk) chunk = ics.size() ? ics.size() : 1;
   for (size_t i = 0; i < ics.size(); i += chunk)
     p.feed(ics.data() + i, (ics.size() - i < chunk) ? ics.size() - i : chunk);
@@ -146,6 +135,22 @@ static void testChunking() {
   CHECK_EQ(strlen(whole.ev[0].title), ICS_TITLE_MAX - 1);
   CHECK_EQ((uint8_t)whole.ev[0].where[3], 0x82);   // é in the font
   CHECK(whole.st.linesCut >= 0);
+}
+
+// The C library may answer either way in the two hours a clock change leaves
+// open, also depending on what it converted before: ask after both seasons.
+static void testClockChanges() {
+  const int before[2][2] = { { 2026, 1 }, { 2026, 7 } };
+  for (int i = 0; i < 2; i++) {
+    local(before[i][0], before[i][1], 1, 12);
+    CHECK_EQ(local(2026, 10, 25, 2, 45), utc(2026, 10, 25, 0, 45));   // twice: the first
+    local(before[i][0], before[i][1], 1, 12);
+    CHECK_EQ(local(2027, 3, 28, 2, 30), utc(2027, 3, 28, 1, 30));     // skipped: 03:30
+  }
+  CHECK_EQ(local(2026, 10, 25, 1, 59, 59), utc(2026, 10, 24, 23, 59, 59));
+  CHECK_EQ(local(2026, 10, 25, 3), utc(2026, 10, 25, 2));
+  CHECK_EQ(local(2027, 3, 28, 1, 59, 59), utc(2027, 3, 28, 0, 59, 59));
+  CHECK_EQ(local(2027, 3, 28, 3), utc(2027, 3, 28, 1));
 }
 
 static void testTimezones() {
@@ -370,6 +375,7 @@ int main(int argc, char** argv) {
   testCivil();
   testBasics();
   testChunking();
+  testClockChanges();
   testTimezones();
   testRecurrence();
   testGarbage();
