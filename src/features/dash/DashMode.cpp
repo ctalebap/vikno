@@ -163,23 +163,28 @@ static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDa
 
 static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
   const char* data = dashboardPlan();
-  g.fillRect(2, 78, PLAN_SLOTS, 20, C_BLACK);
+  g.fillRect(2, 65, PLAN_SLOTS, 34, C_BLACK);
   if (!*data || data[0] == '3') {
     text(g, 2, 81, 2, MUTED, city.c_str(), 10);
   } else {
     for (unsigned i = 0; i < planSlots; ++i) {
       bool tentative = data[i] == '1';
       uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
-      g.drawFastVLine(2 + i, 82, 10, color);
-      if (tentative) g.drawFastVLine(2 + i, 84, 6, i % 4 < 2 ? 0xF590 : 0x89E4);
+      g.drawFastVLine(2 + i, 66, 22, color);
+      if (tentative) g.drawFastVLine(2 + i, 69, 16, i % 4 < 2 ? 0xF590 : 0x89E4);
     }
     int width = planSlots;
     int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
-    for (int x = 0; x <= width; x += tickInterval)
-      g.drawFastVLine(2 + min(x, width - 1), 93, 3, MUTED);
     int firstMinute = planSlots == PLAN_SLOTS ? 6 * 60 : 8 * 60;
+    for (int x = 0; x <= width; x += tickInterval) {
+      int tickMinute = firstMinute + x * 6;
+      if (tickMinute == 12 * 60 || tickMinute == 18 * 60)
+        g.fillRect(2 + x, 89, 2, 9, 0xDEDB);
+      else
+        g.drawFastVLine(2 + min(x, width - 1), 93, 5, MUTED);
+    }
     if (minute >= firstMinute && minute < firstMinute + width * 6)
-      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), 79, 2, 16, C_WHITE);
+      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), 65, 2, 24, C_WHITE);
   }
   g.fillRect(182, 73, 58, 24, C_BLACK);
   if (!*data || data[planSlots] == '-') return;
@@ -220,6 +225,18 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
   text(g, 204, 77, 2, color, data + planSlots + 1, 3);
 }
 
+static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
+  constexpr int y = 47;
+  g.fillRect(x, y, 48, 16, C_BLACK);
+  if (!visible) return;
+  char number[12];
+  snprintf(number, sizeof(number), "%ld", lroundf(value));
+  int digits = min(6, (int)strlen(number));
+  int scale = digits <= 3 ? 2 : 1;
+  text(g, x, y, scale, C_WHITE, number, digits, 2);
+  g.drawCircle(x + digits * 6 * scale + 2, y + 3, 2, C_WHITE);
+}
+
 static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool haveTime,
                        bool redrawIcon) {
   const WeatherSettings& weather = s.weather;
@@ -237,25 +254,18 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
   }
 
   text(g, 2, 3, 4, AMBER, time, 5, 5);
-  text(g, 100, 43, 2, MUTED, suffix, 2, 1);
-  text(g, 2, 53, 2, C_WHITE, date, 10, 3);
+  text(g, 100, 39, 2, MUTED, suffix, 2, 1);
+  text(g, 2, 47, 2, C_WHITE, date, 10);
   drawPlan(g, weather.city, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
 
-  char temp[10] = "";
   char humidity[8] = "";
-  char nextTemp[10] = "";
   bool showNext = showWeather && wx.nextValid;
-  const char unit = weather.unitsF ? 'F' : 'C';
-  if (showWeather) {
-    snprintf(temp, sizeof(temp), "%d%c", (int)lroundf(wx.tempNow), unit);
-    if (weather.showHumidity && wx.humidity >= 0 && wx.humidity <= 100)
-      snprintf(humidity, sizeof(humidity), "%d%%", wx.humidity);
-  }
-  if (showNext) snprintf(nextTemp, sizeof(nextTemp), "%d%c", (int)lroundf(wx.nextTemp), unit);
+  if (showWeather && weather.showHumidity && wx.humidity >= 0 && wx.humidity <= 100)
+    snprintf(humidity, sizeof(humidity), "%d%%", wx.humidity);
   text(g, 132, 2, 2, MUTED, humidity, 4);
   text(g, 180, 2, 2, MUTED, showNext ? (wx.isDay ? "NIGHT" : "DAY") : "", 5);
-  text(g, 132, 47, 2, C_WHITE, temp, 4, 3);
-  text(g, 192, 47, 2, C_WHITE, nextTemp, 4, 3);
+  drawTemperature(g, 132, showWeather, wx.tempNow);
+  drawTemperature(g, 192, showNext, wx.nextTemp);
   if (redrawIcon) {
     g.fillRect(132, 18, 108, 28, C_BLACK);
     if (showWeather) drawMiniIcon(&g, 149, 32, wx.kind, wx.isDay);

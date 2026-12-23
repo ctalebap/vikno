@@ -1133,6 +1133,13 @@ function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable){
  mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,3);
 }
 
+function mtemperature(c,x,value){
+ var number=String(Math.sign(value)*Math.round(Math.abs(value))).slice(0,6);
+ var scale=number.length<=3?2:1;
+ mtxt(c,number,x,47,scale,MC.white,2);
+ c.strokeStyle=MC.white;c.lineWidth=1;c.beginPath();c.arc(x+number.length*6*scale+2,50,2,0,2*Math.PI);c.stroke();
+}
+
 function mdrawAll(c,st,cfg){
  var w=cfg.weather||{},wx=st.wx||{},cl=st.claude||{},cx=st.codex||{};
  var wxOn=w.enabled&&wx.valid;
@@ -1142,28 +1149,31 @@ function mdrawAll(c,st,cfg){
   var digits=parts[1].split(':'),hour=Number(digits[0]);
   var h=w.format24h===false?(hour+11)%12+1:hour;
   clock=String(h).padStart(2,'0')+':'+digits[1];
-  if(w.format24h===false) mtxt(c,hour<12?'AM':'PM',100,43,2,MC.dim,1);
+  if(w.format24h===false) mtxt(c,hour<12?'AM':'PM',100,39,2,MC.dim,1);
   var d=new Date(parts.join('T'));
   if(!Number.isNaN(d.getTime())){
    var day=String(d.getDate()).padStart(2,'0');
    var month=d.toLocaleString('en',{month:'short'});
-   mtxt(c,MDAY[d.getDay()]+' '+day+' '+month,2,53,2,MC.white,3);
+   mtxt(c,MDAY[d.getDay()]+' '+day+' '+month,2,47,2,MC.white,2);
   }
  }
  mtxt(c,clock,2,3,4,MC.amber,5);
  var plan=st.plan||'';
  var width=plan.length>=181?180:120;
  if(plan.length>width&&plan[0]!=='3'){
-  c.fillStyle='#303743';c.fillRect(2,82,width,10);
+  c.fillStyle='#303743';c.fillRect(2,66,width,22);
   for(var i=0;i<width;i++){
-   if(plan[i]==='2'){c.fillStyle='#709eda';c.fillRect(2+i,82,1,10)}
-   if(plan[i]==='1'){c.fillStyle=i%4<2?'#f6b080':'#883c20';c.fillRect(2+i,84,1,6)}
+   if(plan[i]==='2'){c.fillStyle='#709eda';c.fillRect(2+i,66,1,22)}
+   if(plan[i]==='1'){c.fillStyle=i%4<2?'#f6b080':'#883c20';c.fillRect(2+i,69,1,16)}
   }
-  c.fillStyle=MC.dim;
-  for(var x=0;x<=width;x+=width===180?30:40)c.fillRect(2+Math.min(x,width-1),93,1,3);
   var firstHour=width===180?6:8;
+  for(var x=0;x<=width;x+=width===180?30:40){
+   var tickHour=firstHour+x/10;
+   if(tickHour===12||tickHour===18){c.fillStyle='#dedadb';c.fillRect(2+x,89,2,9)}
+   else{c.fillStyle=MC.dim;c.fillRect(2+Math.min(x,width-1),93,1,5)}
+  }
   if(hour>=firstHour&&hour<firstHour+width/10){
-   c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),79,2,16);
+   c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),65,2,24);
   }
  }else mtxt(c,(w.city||'').slice(0,10),2,81,2,MC.dim);
  var kind=plan[width];
@@ -1175,14 +1185,13 @@ function mdrawAll(c,st,cfg){
   mtxt(c,plan.slice(width+1),204,77,2,c.fillStyle);c.restore();
  }
  if(wxOn){
-  var unit=w.unitsF?'F':'C';
   if(w.showHumidity&&wx.hum>=0&&wx.hum<=100) mtxt(c,wx.hum+'%',132,2,2,MC.dim);
   micon(c,149,32,wx.kind,wx.isDay,1);
-  mtxt(c,(Math.round(wx.temp)+unit).slice(0,4),132,47,2,MC.white,3);
+  mtemperature(c,132,wx.temp);
   if(wx.next){
    mtxt(c,wx.isDay?'NIGHT':'DAY',180,2,2,MC.dim);
    micon(c,210,32,wx.next.kind,!wx.isDay,1);
-   mtxt(c,(Math.round(wx.next.temp)+unit).slice(0,4),192,47,2,MC.white,3);
+   mtemperature(c,192,wx.next.temp);
   }
  }
  c.fillStyle=MC.rule;c.fillRect(2,100,236,1);c.fillRect(2,169,236,1);
