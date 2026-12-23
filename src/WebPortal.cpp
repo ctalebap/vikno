@@ -282,6 +282,19 @@ static bool loginOk() { return loginValid(nullptr); }
 static bool uploadInProgress() { return server.uploadInProgress(); }
 
 // ---------------------------------------------------------------------------
+// The web server's own send() drops the rest of a body once 1 s passes without
+// progress: the source stream's default timeout, not HTTP_MAX_SEND_WAIT. One
+// resend on weak Wi-Fi takes longer, and cut the page and the settings short.
+static void sendBody(int code, const char* type, const char* body, size_t len) {
+#if defined(SMALLTV_ESP8266)
+  StreamConstPtr source(body, len);   // body may be in flash
+  source.setTimeout(HTTP_MAX_SEND_WAIT);
+  server.send(code, type, &source, len);
+#else
+  server.send_P(code, type, body, len);
+#endif
+}
+
 static void sendJson(JsonDocument& doc, int code = 200) {
   // On a low heap the document can drop members, or the String can stop
   // growing part way. Either would reach the page as a 200 with incomplete
@@ -293,7 +306,7 @@ static void sendJson(JsonDocument& doc, int code = 200) {
     server.send(503, "application/json", "{\"error\":\"not enough memory to send this, try again\"}");
     return;
   }
-  server.send(code, "application/json", out);
+  sendBody(code, "application/json", out.c_str(), out.length());
 }
 
 static void handleRoot() {
@@ -301,9 +314,9 @@ static void handleRoot() {
   server.sendHeader("Cache-Control", "no-cache");
   server.sendHeader("Content-Encoding", "gzip");   // WEBUI_HTML_GZ is gzip'd (webui.h is generated)
 #if DASHBOARD_ONLY
-  server.send_P(200, "text/html", (PGM_P)VIKNO_HTML_GZ, VIKNO_HTML_GZ_LEN);
+  sendBody(200, "text/html", (const char*)VIKNO_HTML_GZ, VIKNO_HTML_GZ_LEN);
 #else
-  server.send_P(200, "text/html", (PGM_P)WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
+  sendBody(200, "text/html", (const char*)WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
 #endif
 }
 
