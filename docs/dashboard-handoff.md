@@ -153,7 +153,8 @@ operations. Prior automatic reviews required approval of specific new commits.
   15 minutes, and sends planner updates roughly once per minute. The weather
   header uses the device's separate weather fetch. The outdoor indicator
   prioritizes rain ending and imminent rain, then a short sun window, then
-  a walk if at least 20 minutes fit, then sun or dry weather. Walks need daylight
+  a walk if at least 20 minutes fit, then sun or dry weather. Walks need daylight,
+  bounded by the exact sunrise and sunset because hourly flags can lag sunset,
   and an apparent temperature from -10 to 26 °C. The walk is capped
   by the forecast and by the next busy event, with a five-minute return buffer.
   The horizon is three hours, so countdowns are forecast estimates. See

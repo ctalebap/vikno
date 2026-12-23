@@ -34,9 +34,13 @@ def ics(*events):
     return f"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n{body}END:VCALENDAR\r\n".encode()
 
 
-def rows(now, feels=10, daylight=1, probability=0):
+def sun(now):
+    return [(now.replace(hour=8, minute=20).timestamp(), now.replace(hour=16, minute=26).timestamp())]
+
+
+def rows(now, feels=10, daylight=1, probability=0, clouds=80):
     start = int(now.timestamp()) // 3600 * 3600
-    return [(start + i * 3600, feels, 5, 10, probability, 0, 80, daylight) for i in range(6)]
+    return [(start + i * 3600, feels, 5, 10, probability, 0, clouds, daylight) for i in range(6)]
 
 
 class Client:
@@ -63,7 +67,7 @@ class PlannerCase(unittest.TestCase):
         def load(*_):
             if not self.forecast_ok:
                 raise httpx.ConnectError("offline")
-            return rows(self.now)
+            return rows(self.now), sun(self.now)
 
         for target, value in (("datetime", fake), ("forecast", load), ("read_feeds", lambda: self.feeds)):
             patch = mock.patch.object(dayplanner, target, value)
@@ -189,10 +193,16 @@ class RulesCase(unittest.TestCase):
 
     def test_walk_limits(self):
         now = at(12)
-        for feels, daylight, expected in ((-10, 1, "w"), (-11, 1, "d"), (26, 1, "w"),
-                                          (27, 1, "d"), (5, 0, "d")):
-            self.assertEqual(opportunity(rows(now, feels, daylight), now, 180)[0], expected)
-        self.assertNotEqual(opportunity(rows(now, 5), now, 0)[0], "w")
+        for feels, expected in ((-10, "w"), (-11, "d"), (26, "w"), (27, "d")):
+            self.assertEqual(opportunity(rows(now, feels), sun(now), now, 180)[0], expected)
+        self.assertNotEqual(opportunity(rows(now), sun(now), now, 0)[0], "w")
+
+    def test_sunset_ends_walks_and_sun(self):
+        for now, clouds, expected in ((at(15, 55), 80, "w31m"), (at(16, 10), 80, "d3h+"),
+                                      (at(17), 80, "d3h+"), (at(8, 10), 80, "d3h+"),
+                                      (at(8, 20), 80, "w3h+"), (at(16), 0, "s26m"),
+                                      (at(16, 40), 0, "d3h+")):
+            self.assertEqual(opportunity(rows(now, clouds=clouds), sun(now), now, 180), expected)
 
 
 class PushCase(unittest.TestCase):

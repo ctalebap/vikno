@@ -116,22 +116,28 @@ def forecast(client, clock):
         raise ValueError("Missing clock location")
     response = client.get(FORECAST, params={
         "latitude": latitude, "longitude": longitude, "hourly": ",".join(FIELDS),
+        "daily": "sunrise,sunset", "timezone": "auto",
         "timeformat": "unixtime", "forecast_days": 3, "past_days": 1,
     })
     response.raise_for_status()
-    hourly = response.json()["hourly"]
-    return list(zip(hourly["time"], *(hourly[key] for key in FIELDS), strict=True))
+    body = response.json()
+    hourly, daily = body["hourly"], body["daily"]
+    return (list(zip(hourly["time"], *(hourly[key] for key in FIELDS), strict=True)),
+            list(zip(daily["sunrise"], daily["sunset"], strict=True)))
 
 
-def opportunity(rows, now, free):
+def opportunity(rows, days, now, free):
     stamp = now.timestamp()
+    # The hourly is_day flag can lag sunset by most of an hour.
+    light = next((int((sunset - stamp) // 60) for sunrise, sunset in days
+                  if sunrise <= stamp < sunset), 0)
     hours = [row for row in rows if stamp - 3600 < row[0] <= stamp + 10800]
     if len(hours) < 3 or any(None in row for row in hours):
         return "-"
     states = []
     for epoch, feels, wind, gust, probability, amount, clouds, daylight in hours:
         wet = probability >= 50 or amount >= 0.1
-        walk = (daylight and not wet and probability < 30
+        walk = (not wet and probability < 30
                 and WALK_FEELS[0] <= feels <= WALK_FEELS[1]
                 and wind <= 25 and gust <= 40)
         states.append((epoch, wet, walk, daylight and clouds < 30))
@@ -156,10 +162,11 @@ def opportunity(rows, now, free):
         return indicator("e", dry)
     if dry <= 60:
         return indicator("r", dry)
-    sunshine = min(dry, remaining(3))
+    sunshine = min(dry, remaining(3), light)
+    sunny = sunny and sunshine > 0
     if sunny and sunshine <= 60:
         return indicator("s", sunshine)
-    window = min(free, remaining(2))
+    window = min(free, remaining(2), light)
     if walk and window >= 20:
         return indicator("w", window)
     return indicator("s", sunshine) if sunny else indicator("d", dry)
@@ -179,6 +186,7 @@ class Planner:
         self.feeds = {}
         self.stale = False
         self.rows = []
+        self.days = []
         self.rows_at = 0
         self.next_calendar = self.next_weather = 0
         self.sources = None
@@ -243,14 +251,14 @@ class Planner:
                     self.location = location
                 self.next_weather = tick + 55
                 try:
-                    self.rows = forecast(client, clock)
+                    self.rows, self.days = forecast(client, clock)
                     self.rows_at = tick
                     self.next_weather = tick + 900
                 except Exception as exc:
                     logging.warning("Forecast failed (%s)", type(exc).__name__)
                     if tick - self.rows_at > FORECAST_LIFETIME:
                         self.rows = []
-            icon = opportunity(self.rows, now, free)
+            icon = opportunity(self.rows, self.days, now, free)
         except Exception:
             icon = "-"
         self.summary = calendar_status + (" · Forecast unavailable" if icon == "-" else " · Forecast ready")
