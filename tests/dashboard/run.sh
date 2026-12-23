@@ -16,5 +16,15 @@ c++ -std=c++11 -O1 -Wall -Wextra -Werror -Wno-unused-parameter -g \
   -I"$JSON_INCLUDE" tests/dashboard/test_redraw.cpp src/features/dash/DashMode.cpp src/Settings.cpp -lm \
   -o /tmp/smalltv-dashboard-redraw-tests
 /tmp/smalltv-dashboard-redraw-tests
+# The brightness and weather timing code, cut out of its files.
+{ sed -n '/^static int g_lastBr/p;/^static bool g_lastInverted/p;/^static uint8_t appEffectiveBrightness/,/^#ifdef BTN_PIN/p' src/main.cpp | sed '$d'
+  sed -n '/^void weatherInit(/,/^}/p;/^void weatherService(/,/^}/p' src/features/clockface/WeatherClient.cpp
+} | tr -d '\r' > /tmp/smalltv-dashboard-apply.inc
+c++ -std=c++11 -Wall -Wextra -Werror -Wno-unused-parameter -g \
+  -DSMALLTV_ESP8266 -DDASHBOARD_ONLY=1 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=1 \
+  -DAPPLY_CODE='"/tmp/smalltv-dashboard-apply.inc"' \
+  -Itests/dashboard/shim -Itests/fuzz/shim -Isrc -Isrc/features/theme -Isrc/features/clockface -I"$JSON_INCLUDE" \
+  tests/dashboard/test_apply.cpp src/SunTimes.cpp src/Settings.cpp -lm -o /tmp/smalltv-dashboard-apply-tests
+/tmp/smalltv-dashboard-apply-tests
 node tests/dashboard/test_webui.js
 echo "dashboard tests: all passed"

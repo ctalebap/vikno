@@ -35,7 +35,12 @@ void weatherInit(const Settings& s) {
   static bool unitsF;
   static String source;
   if (g_inited && lat == s.clock.lat && lon == s.clock.lon && unitsF == s.weather.unitsF &&
-      source == s.weather.webhookUrl) return;
+      source == s.weather.webhookUrl) {
+    // A shorter interval counts from now, not after the old one has run out.
+    const uint32_t interval = (uint32_t)s.weather.pollSec * 1000UL;
+    if ((int32_t)(g_nextPollMs - millis()) > (int32_t)interval) g_nextPollMs = millis() + interval;
+    return;
+  }
   lat = s.clock.lat;
   lon = s.clock.lon;
   unitsF = s.weather.unitsF;

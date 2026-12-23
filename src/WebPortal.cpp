@@ -468,9 +468,9 @@ __attribute__((noinline)) static void statusDashboard(smalltv::PieceWriter<128>&
   member(out, PSTR(",\"screen\":"), appScreenId());
   member(out, PSTR(",\"plan\":"), dashboardPlan());
   statusMeter(out, PSTR(",\"claude\":{\"valid\":"), usageGet(),
-              usageFresh(S->usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
+              usageFresh(meterFreshMs(S->usage.usageUrl, S->usage.pollSec)));
   statusMeter(out, PSTR(",\"codex\":{\"valid\":"), codexGet(),
-              codexFresh(S->codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
+              codexFresh(meterFreshMs(S->codex.usageUrl, S->codex.pollSec)));
   statusMeter(out, PSTR(",\"other\":{\"valid\":"), otherGet(), otherFresh());
   member(out, PSTR(",\"otherName\":"), otherGet().name);
   member(out, PSTR(",\"otherColor\":"), otherGet().color);
@@ -866,6 +866,12 @@ static void handleImport() {
     sendParseError(err);
     return;
   }
+#if DASHBOARD_ONLY
+  if (!doc["hostname"].is<const char*>()) {   // in every backup
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"this is not a settings backup\"}");
+    return;
+  }
+#endif
   if (!applyAndSaveSettings(*S,
         [&](Settings& settings) { settingsApplyJson(settings, doc.as<JsonObjectConst>()); doc.clear(); },
         [](const Settings& settings) { return saveSettings(settings); })) {

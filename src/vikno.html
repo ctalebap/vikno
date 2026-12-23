@@ -118,6 +118,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
   <div class="row"><div><label for="locLat">Latitude</label><input id="locLat" type="number" step="0.0001" min="-90" max="90"></div>
    <div><label for="locLon">Longitude</label><input id="locLon" type="number" step="0.0001" min="-180" max="180"></div></div>
   <label for="city">Name shown when there is no calendar</label><input id="city" type="text" maxlength="10">
+  <small>Latin letters only, up to 10. The screen has no others.</small>
   <h3>Screen</h3>
   <label for="rotation">Orientation</label><select id="rotation"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select>
   <div class="chk"><input id="autoBrightness" type="checkbox" onchange="if(this.checked)$('sunEnabled').checked=false"><label for="autoBrightness">Use the light sensor, if your clock has one</label></div>
@@ -134,7 +135,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
    <div><label for="sunSet">Sunset (minutes)</label><input id="sunSet" type="number" min="0" max="120"></div></div>
   <label for="sunOverlap">If night dimming is on too</label><select id="sunOverlap"><option value="0">Night dimming wins</option><option value="1">Sunrise and sunset win</option><option value="2">Use the darker one</option></select>
   <h3>Data sources</h3>
-  <small>Leave the addresses empty when you use the tray app and the built-in weather.</small>
+  <small>Leave the addresses empty when you use the tray app and the built-in weather. The Claude and Codex seconds count only with an address.</small>
   <label for="claudeUrl">Claude helper address</label><input id="claudeUrl" type="url" placeholder="http://192.168.1.10:8787/">
   <label for="codexUrl">Codex helper address</label><input id="codexUrl" type="url" placeholder="http://192.168.1.10:8788/">
   <label for="relayUrl">Weather relay address</label><input id="relayUrl" type="url">
@@ -154,7 +155,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
  </div>
  <div class="card"><h2>Device name</h2>
   <input id="hostname" type="text" aria-label="Device name">
-  <small>Opens this page at <b>http://<span id="hostHint"></span>.local</b> on most networks.</small>
+  <small>Opens this page at <b>http://<span id="hostHint"></span>.local</b> on most networks. After a rename, run the tray app's installer again so that it finds the clock.</small>
  </div>
  <div class="card"><h2>Setup hotspot</h2>
   <label for="apSsid">Name</label><input id="apSsid" type="text">
@@ -214,7 +215,13 @@ function post(url,body){return j(url,{method:'POST',headers:{'Content-Type':'app
 /*@webui function sunNowText( @@ // sun end*/
 /*@webui function esc( @@ function symHintFor(*/
 /*@webui // wifi networks (up to 4) @@ // symbols*/
-/*@webui // wifi scan @@ // status*/
+// Unlike upstream's, it says so when a scan fails.
+function scan(){var box=$('scanList');function say(t){box.innerHTML='<div class="muted"></div>';box.firstChild.textContent=t}
+ say('Scanning...');
+ return j('/api/scan').then(function(l){if(!l.length)return say('No networks found');
+  box.innerHTML=l.sort(function(a,b){return b.rssi-a.rssi}).map(function(n){return '<div class="net" onclick="scanPick(this.dataset.s)" data-s="'+
+   esc(n.ssid)+'"><span>'+(n.enc?'🔒 ':'')+esc(n.ssid)+'</span><span class="muted">'+n.rssi+' dBm</span></div>'}).join('')})
+ .catch(function(e){say('Scan failed ('+e.message+'). Try again.')})}
 /*@webui function crashLine( @@ function clearCrash(*/
 /*@webui function fmtUp( @@ function refreshNow(*/
 
@@ -268,7 +275,7 @@ function mtemperature(c,x,value){
 function maccounts(st,cfg){
  var set=cfg.accounts||{},cl=st.claude||{},cx=st.codex||{},ot=st.other||{};
  function on(name,d,url){return set[name]==='on'||set[name]!=='off'&&!!(d.valid||(url||'').length>=8)}
- return [on('claude',cl,(cfg.usage||{}).usageUrl)&&{d:cl,s:!(cfg.usage&&cfg.usage.hide5h),brand:MC.claude},
+ return [on('claude',cl,(cfg.usage||{}).usageUrl)&&{d:cl,s:true,weeklyOnly:!!(cfg.usage||{}).hide5h,brand:MC.claude},
   on('codex',cx,(cfg.codex||{}).usageUrl)&&{d:cx,s:cx.s>=0,brand:MC.teal},
   on('other',ot)&&{d:ot,s:ot.s>=0,brand:'#'+(st.otherColor||'9b8afb')}].filter(Boolean);
 }
@@ -283,7 +290,8 @@ function mdrawAll(c,st,cfg){
  accounts.forEach(function(a,i){
   var y=layout[0]+i*layout[2],d=a.d,unavailable=d.fresh?'--':d.error?'error':'wait';
   c.fillStyle=MC.rule;c.fillRect(2,100+i*layout[2],236,1);
-  mrow(c,y,'5h',d.fresh&&a.s,d.s,d.sr,5*60,a.brand,unavailable,layout[3]);
+  if(a.weeklyOnly)y-=Math.floor(layout[1]/2);
+  else mrow(c,y,'5h',d.fresh&&a.s,d.s,d.sr,5*60,a.brand,unavailable,layout[3]);
   mrow(c,y+layout[1],'7d',d.fresh,d.w,d.wr,7*24*60,a.brand,unavailable,layout[3]);
  });
 }
@@ -367,6 +375,9 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 // location: a picked place also fills the time zone and the short name
 var PLACES=[],ZONES={'Europe/Kiev':'Europe/Kyiv','Asia/Calcutta':'Asia/Kolkata','Asia/Saigon':'Asia/Ho_Chi_Minh','Asia/Katmandu':'Asia/Kathmandu','America/Buenos_Aires':'America/Argentina/Buenos_Aires'};
 function knownZone(z){z=ZONES[z]||z;return z in TZMAP?z:''}
+// The screen's font has only plain Latin letters: São Paulo becomes Sao Paulo.
+var LETTERS={'ß':'ss','æ':'ae','Æ':'Ae','ø':'o','Ø':'O','œ':'oe','Œ':'Oe','ł':'l','Ł':'L','đ':'d','Đ':'D','ð':'d','Ð':'D','þ':'th','Þ':'Th','ı':'i'};
+function plainName(s){return s.replace(/[^ -~]/g,function(c){return LETTERS[c]||c}).normalize('NFD').replace(/[^ -~]/g,'').trim().slice(0,10).trim()}
 function placeSearch(){var q=gv('locQ').trim();if(!q)return;
  $('locMsg').textContent='Searching...';
  return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=5&language=en&format=json')
@@ -377,7 +388,7 @@ function placeSearch(){var q=gv('locQ').trim();if(!q)return;
   placePick()})
  .catch(function(){$('locMsg').textContent='Search needs internet in this browser. You can enter coordinates under Advanced.'})}
 function placePick(){var p=PLACES[+gv('locRes')];if(!p)return;
- sv('locLat',p.latitude.toFixed(4));sv('locLon',p.longitude.toFixed(4));sv('city',p.name.slice(0,10));
+ sv('locLat',p.latitude.toFixed(4));sv('locLon',p.longitude.toFixed(4));sv('city',plainName(p.name));
  var z=knownZone(p.timezone);if(z)sv('tz',z);
  $('locMsg').textContent=z?'Location and time zone filled in. Save to keep them.':'Location filled in. Check the time zone, then save.';
  changed()}
@@ -429,12 +440,15 @@ function collect(){
   codex:{usageUrl:gv('codexUrl').trim(),pollSec:numIn(gv('codexPoll'),60,10,3600)},
   accounts:collectAccounts(),
   weather:{enabled:gc('weatherOn'),showHumidity:gc('humidity'),unitsF:gv('units')==='F',format24h:gv('timeFormat')!=='12',
-   city:gv('city').trim(),webhookUrl:gv('relayUrl').trim(),pollSec:60*numIn(gv('weatherPoll'),15,5,360)},
+   city:plainName(gv('city')),webhookUrl:gv('relayUrl').trim(),pollSec:60*numIn(gv('weatherPoll'),15,5,360)},
   clock:{tz:z,tzPosix:z in TZMAP?TZMAP[z]:(k.tz===z&&k.tzPosix)||'UTC0',lat:parseFloat(gv('locLat'))||0,lon:parseFloat(gv('locLon'))||0,
    nightEnabled:gc('nightEnabled'),nightStart:gv('nightStart')||'22:00',nightEnd:gv('nightEnd')||'07:00',nightLevel:+gv('nightLevel'),
    sunEnabled:gc('sunEnabled'),sunLow:+gv('sunLow'),sunRise:numIn(gv('sunRise'),60,0,120),sunSet:numIn(gv('sunSet'),60,0,120),sunOverlap:+gv('sunOverlap')}}}
-function save(){$('saveBtn').disabled=true;
- return post('/api/config',collect()).then(function(){return j('/api/config')}).then(function(c){fill(c);toast('Saved')})
+// The clock may save and then not answer the read that follows: keep what was sent.
+function merged(sent){var c=Object.assign({},C);
+ Object.keys(sent).forEach(function(k){var v=sent[k];c[k]=v&&typeof v==='object'?Object.assign({},c[k],v):v});return c}
+function save(){var sent=collect();$('saveBtn').disabled=true;
+ return post('/api/config',sent).then(function(){return j('/api/config').catch(function(){return merged(sent)}).then(function(c){fill(c);toast('Saved')})})
   .catch(function(e){toast('Not saved: '+e.message)}).then(function(){$('saveBtn').disabled=false;return loadStatus()})}
 function undo(){fill(C)}
 
@@ -443,10 +457,18 @@ function apOpenChanged(){$('apPass').disabled=gc('apOpen');if(gc('apOpen'))sv('a
 function collectNetwork(){var o={wifi:collectWifi(),hostname:gv('hostname').trim(),apSsid:gv('apSsid')};
  if(gc('apOpen'))o.apPass='';else if(gv('apPass'))o.apPass=gv('apPass');
  return o}
+function bytes(s){return new TextEncoder().encode(s).length}
 function saveWifi(){var o=collectNetwork();
  if(!o.wifi.length){toast('Add at least one network first');return}
- if(o.apPass&&o.apPass.length<8){toast('The hotspot password needs at least 8 characters');return}
- return post('/api/config',o).then(function(r){toast(r.reboot?'Saved. The clock is restarting...':'Saved')}).catch(function(e){toast('Not saved: '+e.message)})}
+ if(!/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(o.hostname)){toast('The device name can use letters, digits and hyphens, up to 32');return}
+ if(!o.apSsid.trim()||bytes(o.apSsid)>32){toast('The hotspot name needs 1 to 32 characters');return}
+ if(o.apPass&&(bytes(o.apPass)<8||bytes(o.apPass)>63)){toast('The hotspot password needs 8 to 63 characters');return}
+ if(!gc('apOpen')&&!o.apPass&&!C.apPassSet){toast('Type a hotspot password, or tick No password');return}
+ if(C.hostname&&o.hostname!==C.hostname&&!confirm('Rename the clock? This page moves to http://'+o.hostname+'.local, and the tray app may lose the clock until you run its installer again.'))return;
+ return post('/api/config',o).then(function(r){toast(r.reboot?'Saved. The clock is restarting...':'Saved');
+  C.hostname=o.hostname;C.apSsid=o.apSsid;$('hostHint').textContent=o.hostname;
+  if('apPass' in o)C.apPassSet=!!o.apPass;
+  sv('apPass','');$('apPass').placeholder=C.apPassSet?'(unchanged)':''}).catch(function(e){toast('Not saved: '+e.message)})}
 
 // password
 function authShow(a){var set=!!a.passSet;sv('authUser',a.user||'admin');sv('authPass','');sv('authPass2','');
@@ -461,11 +483,21 @@ function removePassword(){if(!confirm('Remove the password? Anyone on your netwo
  return post('/api/config',{auth:{removePass:true}}).then(function(){authShow({user:gv('authUser')});toast('Password removed')}).catch(function(e){toast('Not removed: '+e.message)})}
 
 // maintenance
+// A backup made without a page password has no Wi-Fi passwords. Networks whose
+// password the clock does not know either are left out; with none left, the
+// clock keeps the networks it has.
+function dropLostWifi(t){var lost=[],known=(C.wifi||[]).filter(function(n){return n.passSet}).map(function(n){return n.ssid});
+ if(!Array.isArray(t.wifi))return lost;
+ t.wifi=t.wifi.filter(function(n){var ok=n.pass||!n.passSet||known.indexOf(n.ssid)>=0;if(!ok)lost.push(n.ssid);return ok});
+ if(lost.length){delete t.staSsid;if(!t.wifi.length)delete t.wifi}
+ return lost}
 function importCfg(){var f=$('cfgFile').files[0];if(!f){toast('Choose a settings file first');return}
- return f.text().then(function(t){try{t=JSON.parse(t)}catch(e){toast('This is not a settings file');return}
-  if(confirm('Replace the current settings and restart?'))return post('/api/import',t).then(function(){toast('Restored. The clock is restarting...')})}).catch(function(e){toast('Not restored: '+e.message)})}
+ return f.text().then(function(t){try{t=JSON.parse(t)}catch(e){t=null}
+  if(!t||typeof t.hostname!=='string'){toast('This is not a settings file');return}
+  var lost=dropLostWifi(t);
+  if(confirm((lost.length?'This backup has no password for '+lost.join(', ')+', so that Wi-Fi is left out. Add it on the Wi-Fi tab.\n\n':'')+'Replace the current settings and restart?'))return post('/api/import',t).then(function(){toast('Restored. The clock is restarting...')})}).catch(function(e){toast('Not restored: '+e.message)})}
 function reboot(){if(confirm('Restart the clock?'))post('/api/reboot',{}).then(function(){toast('Restarting...')}).catch(function(e){toast(e.message)})}
-function factory(){if(confirm('Erase all settings, including Wi-Fi, and restart?'))post('/api/factory',{}).then(function(){toast('Erased. Connect to the setup hotspot to start again.')}).catch(function(e){toast(e.message)})}
+function factory(){if(confirm('Erase all settings, including Wi-Fi, and restart?'))post('/api/factory',{}).then(function(){C.wifi=[];toast('Erased. Connect to the setup hotspot to start again.')}).catch(function(e){toast(e.message)})}
 function clearCrash(){post('/api/crash/clear',{}).then(loadStatus).catch(function(e){toast(e.message)})}
 function upload(){var f=$('fw').files[0];if(!f){toast('Choose a firmware file first');return}
  var d=new FormData(),x=new XMLHttpRequest();d.append('firmware',f,f.name);$('upBtn').disabled=true;x.open('POST','/update');

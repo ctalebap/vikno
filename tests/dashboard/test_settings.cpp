@@ -84,7 +84,26 @@ static void testAccounts() {
   CHECK(restored.accounts.claude == ACCOUNT_ON && restored.accounts.codex == ACCOUNT_AUTO, "accounts are stored");
 }
 
+// Values the clock could not work with keep the stored ones.
+static void testUnusableNames() {
+  Settings s;
+  s.setDefaults();
+  apply(s, R"({"hostname":"vikno-2","apSsid":"Desk","apPass":"longenough"})");
+  CHECK(s.hostname == "vikno-2" && s.apSsid == "Desk" && s.apPass == "longenough", "good names apply");
+  apply(s, R"({"hostname":"My Clock!","apSsid":"","apPass":"short"})");
+  CHECK(s.hostname == "vikno-2" && s.apSsid == "Desk" && s.apPass == "longenough", "bad names change nothing");
+  apply(s, R"({"hostname":"","apSsid":"123456789012345678901234567890123"})");
+  CHECK(s.hostname == "vikno-2" && s.apSsid == "Desk", "empty and overlong names change nothing");
+  apply(s, R"({"apPass":"1234567890123456789012345678901234567890123456789012345678901234"})");
+  CHECK(s.apPass == "longenough", "an overlong hotspot password changes nothing");
+  apply(s, R"({"apPass":""})");
+  CHECK(!s.apPass.length(), "an empty password opens the hotspot");
+  apply(s, R"({"weather":{"city":"S\u00e3o Paulo de X"}})");
+  CHECK(s.weather.city == "So Paulo d", "the city keeps only what the font has (got %s)", s.weather.city.c_str());
+}
+
 int main() {
+  testUnusableNames();
   testAccounts();
   testAlwaysTheDashboard();
   testDashboardImport();

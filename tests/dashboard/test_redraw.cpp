@@ -145,7 +145,27 @@ static void day(int accounts) {
   update(s, true);
 }
 
+// Without its 5-hour limit Claude has one row, in the middle of its space.
+static void weeklyOnly() {
+  Settings s;
+  s.setDefaults();
+  s.accounts.claude = ACCOUNT_ON;
+  s.accounts.codex = s.accounts.other = ACCOUNT_OFF;
+  setMeter(usage, 40, 50, 0);
+  for (int hide = 0; hide < 2; ++hide) {
+    s.usage.hide5h = hide;
+    g_dashMode.invalidate(s);
+    g_dashMode.service(s);
+    int first = 240, last = 0;
+    for (int i = 101 * 240; i < 240 * 240; ++i) if (display.pixel[i]) { first = min(first, i / 240); last = std::max(last, i / 240); }
+    check(hide ? first >= 145 && last < 190 : first < 130 && last > 200, "usage rows in the wrong place", first);
+  }
+}
+
 int main() {
+  weeklyOnly();
+  check(meterFreshMs("", 10) == 140000 && meterFreshMs("http://a/", 10) == 40000,
+        "the poll interval counts only with a helper address", 0);
   for (int accounts = 0; accounts <= 3; ++accounts) day(accounts);
   check(!display.outside, "pixels outside the screen", display.outside);
   printf("redraw: %d updates, %d failed\n", updates, failed);

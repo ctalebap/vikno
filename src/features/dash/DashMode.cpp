@@ -131,9 +131,10 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
 static void drawMeter(Arduino_GFX& g, int y, uint16_t color,
                       bool fresh, bool error, bool hasSession, float session,
                       int sessionReset, float weekly, int weeklyReset,
-                      const MeterLayout& layout) {
+                      const MeterLayout& layout, bool weeklyOnly = false) {
   const char* unavailable = fresh ? "--" : error ? "error" : "wait";
-  drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable, layout.scale);
+  if (weeklyOnly) y -= layout.week / 2;   // one row, in the middle of the account's space
+  else drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable, layout.scale);
   drawRow(g, y + layout.week, "7d", fresh, weekly, weeklyReset, WEEK_MINUTES, color,
           unavailable, layout.scale);
 }
@@ -396,13 +397,13 @@ void DashMode::service(const Settings& s) {
     const MeterLayout& layout = METERS[accounts - 1];
     int y = layout.first;
     if (showClaude) {
-      bool fresh = usageFresh((uint32_t)s.usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
-      drawMeter(*g, y, CLAUDE, fresh, u.error, !s.usage.hide5h,
-                u.sessionPct, u.sessionResetMin, u.weeklyPct, u.weeklyResetMin, layout);
+      bool fresh = usageFresh(meterFreshMs(s.usage.usageUrl, s.usage.pollSec));
+      drawMeter(*g, y, CLAUDE, fresh, u.error, true,
+                u.sessionPct, u.sessionResetMin, u.weeklyPct, u.weeklyResetMin, layout, s.usage.hide5h);
       y += layout.account;
     }
     if (showCodex) {
-      bool fresh = codexFresh((uint32_t)s.codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
+      bool fresh = codexFresh(meterFreshMs(s.codex.usageUrl, s.codex.pollSec));
       drawMeter(*g, y, CODEX, fresh, c.error, c.hasSession(),
                 c.sessionPct, c.sessionResetMin, c.weeklyPct, c.weeklyResetMin, layout);
       y += layout.account;

@@ -77,6 +77,11 @@ assert.deepEqual([view.rows,view.rules],[[106,127,152,173,198,219],[100,146,192]
 assert.ok(view.rects.every(r=>r.y+r.h<=240));
 assert.ok(view.rects.some(r=>r.color==='#123456'));
 assert.deepEqual(accounts({claude:'off'},{claude:seen,codex:seen}).rows,[122,180],'off hides an account that still sends');
+{ // Without its 5-hour limit Claude has one row, in the middle of its space.
+ const texts=[];let y=0;const c=new Proxy({measureText:()=>({width:1}),save(){},restore(){},translate(a,b){y=b},fillText:s=>texts.push([s,y])},{get:(t,k)=>t[k]||(()=>{}),set:()=>true});
+ page.mdrawAll(c,{claude:seen,codex:seen},{weather:{},usage:{hide5h:true}});
+ assert.deepEqual(texts.filter(t=>t[0]==='5h'||t[0]==='7d'),[['7d',123],['5h',175],['7d',209]]);
+}
 // The device draws the same positions.
 const dash=fs.readFileSync('src/features/dash/DashMode.cpp','utf8');
 assert.deepEqual(JSON.parse(/METERS\[\] = (.+);/.exec(dash)[1].replace(/{/g,'[').replace(/}/g,']')),JSON.parse(JSON.stringify(page.MLAYOUT)));
@@ -96,7 +101,7 @@ function element(id){
 }
 function open(config,status,zone='Europe/Kiev'){
  const els=Object.fromEntries(ids.map(id=>[id,element(id)])),posts=[];
- const world={console,Promise,Date,Math,JSON,Object,Number,String,parseInt,parseFloat,isNaN,encodeURIComponent,AbortController,
+ const world={console,Promise,Date,Math,JSON,Object,Number,String,parseInt,parseFloat,isNaN,encodeURIComponent,AbortController,TextEncoder,
   setTimeout:()=>0,clearTimeout(){},confirm:()=>true,location:{},
   Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:zone})})},
   document:{hidden:false,getElementById:id=>els[id],querySelectorAll:()=>[],createElement:()=>element(''),addEventListener(){}},
@@ -148,6 +153,38 @@ const status={mode:'sta',ip:'192.0.2.1',version:'<b>1</b>',ssid:'<i>net</i>',syn
  assert.ok(!('apPass' in p.world.collectNetwork()));
  p.els.apOpen.checked=true;assert.equal(p.world.collectNetwork().apPass,'');p.els.apOpen.checked=false;
  const before=p.posts.length;p.els.apPass.value='short';p.world.saveWifi();assert.equal(p.posts.length,before);
+
+ // Names the clock cannot use are refused before they are sent.
+ for(const [id,bad,good] of [['hostname','My Clock!','vikno'],['hostname','','vikno'],['apSsid','','Setup'],['apSsid','x'.repeat(33),'Setup'],['apPass','p'.repeat(64),'']]){
+  p.els[id].value=bad;p.world.saveWifi();assert.equal(p.posts.length,before,id+' is refused');p.els[id].value=good}
+ p.world.C.apPassSet=false;p.world.saveWifi();assert.equal(p.posts.length,before,'a hotspot password must be typed or declined');p.world.C.apPassSet=true;
+ p.world.confirm=()=>false;p.els.hostname.value='desk';p.world.saveWifi();assert.equal(p.posts.length,before,'a rename asks first');
+ p.world.confirm=()=>true;await p.world.saveWifi();assert.equal(p.posts[before][1].hostname,'desk');
+
+ // The screen's font: accents go, other scripts are left out.
+ assert.deepEqual(['São Paulo','Malmö','Łódź','Kyiv','Київ','San Francisco'].map(p.world.plainName),['Sao Paulo','Malmo','Lodz','Kyiv','','San Franci']);
+
+ // Saved, but the settings could not be read back.
+ const fetched=p.world.fetch;p.els.units.value='C';
+ p.world.fetch=(u,o)=>u==='/api/config'&&!o?Promise.reject(new Error('dropped')):fetched(u,o);
+ await p.world.save();assert.equal(p.els.toast.textContent,'Saved');assert.equal(p.world.C.weather.unitsF,false);assert.equal(p.world.dirty,false);
+ p.world.fetch=(u,o)=>o&&o.method==='POST'?Promise.reject(new Error('dropped')):fetched(u,o);
+ await p.world.save();assert.match(p.els.toast.textContent,/^Not saved/);
+
+ // A failed scan says so.
+ const box={set innerHTML(v){this.html=v;this.firstChild={}},get innerHTML(){return this.html}};p.els.scanList=box;
+ p.world.fetch=()=>Promise.reject(new Error('dropped'));await p.world.scan();assert.match(box.firstChild.textContent,/Scan failed/);
+ p.world.fetch=fetched;
+
+ // Restore: only a backup, and never a network without its password.
+ const restore=async t=>{const n=p.posts.length;p.els.cfgFile.files=[{text:async()=>t}];await p.world.importCfg();return p.posts.slice(n).map(x=>JSON.parse(JSON.stringify(x[1])))[0]};
+ for(const t of ['no','[]','null','{"hello":1}'])assert.equal(await restore(t),undefined,t);
+ const backup=wifi=>JSON.stringify({hostname:'a',staSsid:'gone',wifi});
+ p.world.C.wifi=[{ssid:'net',passSet:true}];
+ assert.deepEqual(await restore(backup([{ssid:'gone',passSet:true},{ssid:'net',passSet:true},{ssid:'cafe',passSet:false}])),
+  {hostname:'a',wifi:[{ssid:'net',passSet:true},{ssid:'cafe',passSet:false}]});
+ assert.deepEqual(await restore(backup([{ssid:'gone',passSet:true}])),{hostname:'a'});
+ assert.equal((await restore(backup([{ssid:'gone',passSet:true,pass:'secret12'}]))).wifi.length,1);
 
  // A new clock: the browser's zone is suggested, old spelling included.
  const fresh=JSON.parse(JSON.stringify(config));Object.assign(fresh.clock,{tz:'',tzPosix:'UTC0',lat:0,lon:0});

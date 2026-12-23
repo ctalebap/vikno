@@ -190,6 +190,7 @@ static bool     g_safeMode = false;   // last reset was an exception -> don't re
 static char     g_epcStr[16] = "";
 static char     g_addrStr[16] = "";
 static int g_lastBr = -1;        // last effective brightness written (-1 = none yet)
+static bool g_lastInverted = false;   // the backlight direction it was written with
 static uint32_t g_btnWakeUntil = 0;  // button wake overrides dimming until this millis()
 #if HAS_LDR
 static uint32_t g_lastAutoBr = 0;
@@ -229,8 +230,9 @@ int appBacklightSteps() { return g_lastBr; }   // last level written, 0..255 (-1
 
 void appApplyBrightness() {
   uint8_t t = appEffectiveBrightness();
-  if ((int)t != g_lastBr) {
+  if ((int)t != g_lastBr || g_settings.backlightInverted != g_lastInverted) {
     g_lastBr = t;
+    g_lastInverted = g_settings.backlightInverted;
     gfxSetBrightnessSteps(t, g_settings.backlightInverted);
   }
 }

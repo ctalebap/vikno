@@ -28,5 +28,11 @@ class DashMode : public DisplayMode {
 
 extern DashMode g_dashMode;
 
+// How long a reading counts as recent: two missed readings. The poll interval
+// applies only to a helper address; the tray app sends one every minute.
+inline uint32_t meterFreshMs(const String& url, uint16_t pollSec) {
+  return (url.length() >= 8 ? pollSec : 60) * 2000UL + USAGE_STALE_GRACE_MS;
+}
+
 bool dashboardPlanApply(const String& body);
 const char* dashboardPlan();

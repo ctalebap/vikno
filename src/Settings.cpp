@@ -196,8 +196,10 @@ void WeatherSettings::fromJson(JsonObjectConst o) {
   }
   if (o["source"] == "direct") webhookUrl = "";   // older dashboard settings
   if (o["city"].is<const char*>()) {
-    city = o["city"].as<String>();
-    city.remove(10);
+    // The screen's font has plain ASCII only.
+    city = "";
+    for (const char* c = o["city"]; *c && city.length() < 10; ++c)
+      if (*c >= ' ' && *c <= '~') city += *c;
   }
   if (o["pollSec"].is<int>()) pollSec = constrain(o["pollSec"].as<int>(), 300, 21600);
   if (o["unitsF"].is<bool>()) unitsF = o["unitsF"];
@@ -851,8 +853,29 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
 
 // Apply only the keys that are present (partial update friendly). Accepts both
 // the nested layout and the legacy flat layout (feature keys at the top level).
+#if DASHBOARD_ONLY
+// The name is part of the page's address: letters, digits, - and _.
+static bool hostnameUsable(const char* name) {
+  size_t length = strlen(name);
+  if (!length || length > 32 || !isalnum((unsigned char)name[0])) return false;
+  for (size_t i = 0; i < length; i++)
+    if (!isalnum((unsigned char)name[i]) && name[i] != '-' && name[i] != '_') return false;
+  return true;
+}
+// The Wi-Fi core opens no hotspot at all with a name or password outside these limits.
+static bool apSsidUsable(const char* ssid) { return *ssid && strlen(ssid) <= 32; }
+static bool apPassUsable(const char* pass) {
+  size_t length = strlen(pass);
+  return !length || (length >= 8 && length <= 63);
+}
+#else
+static bool hostnameUsable(const char*) { return true; }
+static bool apSsidUsable(const char*) { return true; }
+static bool apPassUsable(const char*) { return true; }
+#endif
+
 void settingsApplyJson(Settings& s, JsonObjectConst root) {
-  if (root["hostname"].is<const char*>()) s.hostname = root["hostname"].as<String>();
+  if (root["hostname"].is<const char*>() && hostnameUsable(root["hostname"])) s.hostname = root["hostname"].as<String>();
 
   if (root["wifi"].is<JsonArrayConst>()) {
     // The list is authoritative when present (order = try priority, missing
@@ -889,9 +912,9 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
       if (s.wifiCount < 1) s.wifiCount = 1;
     }
   }
-  if (root["apSsid"].is<const char*>()) s.apSsid = root["apSsid"].as<String>();
+  if (root["apSsid"].is<const char*>() && apSsidUsable(root["apSsid"])) s.apSsid = root["apSsid"].as<String>();
   // AP password: apply as-is when present (empty allowed => open AP).
-  if (root["apPass"].is<const char*>()) s.apPass = root["apPass"].as<String>();
+  if (root["apPass"].is<const char*>() && apPassUsable(root["apPass"])) s.apPass = root["apPass"].as<String>();
 
   if (root["mode"].is<const char*>()) {
     String m = root["mode"].as<String>();
