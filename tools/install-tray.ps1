@@ -137,6 +137,12 @@ $claudeSignedIn = Test-Path -LiteralPath (Join-Path $HOME '.claude\.credentials.
 if (!$NoClaude -and $claudeSignedIn -and
     (Confirm-Choice 'Show Claude usage? This uses the Claude Code sign-in on this computer.')) {
     $arguments += ' --claude'
+    # The helper starts claude.exe to renew an expired sign-in. npm keeps it off PATH.
+    $npmClaude = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin'
+    if (!(Get-Command claude.exe -ErrorAction SilentlyContinue) -and
+        (Test-Path -LiteralPath (Join-Path $npmClaude 'claude.exe'))) {
+        $arguments += " --claude-bin `"$npmClaude`""
+    }
 }
 $codexFound = (Get-Command codex -ErrorAction SilentlyContinue) -or
     (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin\codex.exe'))

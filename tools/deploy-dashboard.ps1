@@ -5,7 +5,7 @@ param(
     [string]$Clock,
     [Parameter(Mandatory)]
     [string]$ExpectedHostname,
-    [string]$TrayTask = 'SmallTV Usage Tray',
+    [string]$TrayTask = 'Vikno tray',
     [switch]$CheckOnly
 )
 
@@ -33,10 +33,13 @@ if ($config.hostname -ne $ExpectedHostname -or !$config.features.dashboard -or
 $task = Get-ScheduledTask -TaskName $TrayTask
 if (@($task).Count -ne 1) { throw 'The tray task name must identify one scheduled task.' }
 $action = $task.Actions
-if (@($action).Count -ne 1 -or $action.WorkingDirectory -ne $root -or
-    $action.Arguments -notmatch '^"tools[/\\]metertray\.py"\s' -or
+# Either installed by install-tray.ps1, or run from this checkout.
+if (@($action).Count -ne 1 -or
+    !(($action.Arguments -match '^"app[/\\]metertray\.py"\s' -and
+       (Test-Path -LiteralPath (Join-Path $action.WorkingDirectory 'vikno-tray.txt'))) -or
+      ($action.Arguments -match '^"tools[/\\]metertray\.py"\s' -and $action.WorkingDirectory -eq $root)) -or
     $action.Arguments -notmatch ('(?:^|\s)--clock\s+"?' + [regex]::Escape($Clock) + '(?:"|\s|$)')) {
-    throw 'The scheduled tray task must use this checkout and the same clock address.'
+    throw 'The scheduled tray task must be the installed tray app, or run from this checkout, with the same clock address.'
 }
 if ($task.State -eq 'Disabled') { throw 'The scheduled tray task is disabled.' }
 Write-Output "Verified build $($manifest.version), clock $ExpectedHostname, and tray task $TrayTask."

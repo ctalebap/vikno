@@ -31,14 +31,14 @@ preview, the reboot uptime, and the build artifact to identify a layout revision
 
 ## Local setup and checks
 
-The Windows scheduled task is `SmallTV Usage Tray`. It runs `pythonw.exe` with
-`"tools/metertray.py"` relative to the maintained checkout. Read the task action
-locally for the current clock address, interpreter, and absolute helper paths.
-Keep the private LAN address and user-specific paths in local configuration.
-The original setup has the Python environments and Clawdmeter helper next to
-the maintained checkout under its parent `.pio` directory. Moving the source
-did not relocate those dependencies. For a new machine use the
-[README setup](../README.md#windows-tray-app).
+The Windows scheduled task is `Vikno tray`, set up by `tools/install-tray.cmd`.
+It runs a copy of the tray app from `%USERPROFILE%\.vikno`, so run the installer
+again after changing the tray code. The earlier task, `SmallTV Usage Tray`, ran
+from this checkout; keep only one of them enabled.
+Read the task action locally for the current clock address and paths. Keep the
+private LAN address and user-specific paths in local configuration. The build
+tools' Python environments are next to this checkout, under its parent `.pio`
+directory.
 
 From the maintained checkout, the original Windows setup can run:
 

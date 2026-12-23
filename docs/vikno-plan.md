@@ -52,6 +52,7 @@ gap for a walk.
    finds the clock and sets up the tray app, a new clock shows the address of
    its settings page, and `docs/vikno-install.md` is the guide. Without a PC
    the clock shows the time and the weather; the calendar still needs the tray app.
+   Firmware and installed tray app in use since 2026-12-23.
 6. Prepare the public repository: README with photos, credits, firmware
    downloads, automated builds and a contributor guide.
 

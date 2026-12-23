@@ -116,8 +116,9 @@ web UI, runs its mode, calendar and dashboard checks, and records the image chec
 Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
 to the device hostname shown in its settings. The deploy command checks the
 image, device, and tray task. It uploads the image, waits for the reboot,
-restarts **SmallTV Usage Tray**, and waits for a planner update. If you used
-the installer, add `-TrayTask 'Vikno tray'`.
+restarts the installed **Vikno tray** task, and waits for a planner update. Use
+`-TrayTask` for a task of your own that runs the tray from this checkout. Remove
+the clock's web password first; the script does not sign in.
 
 The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
 the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
