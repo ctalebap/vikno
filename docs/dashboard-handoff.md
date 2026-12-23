@@ -183,6 +183,14 @@ operations. Prior automatic reviews required approval of specific new commits.
   above-pace treatment. The marker is a usage reference independent of provider
   reset timing.
 
+## Merging upstream
+
+Since 3.24.0 the web routes are one table, `kRoutes` in `WebPortal.cpp`. Add
+dashboard endpoints there, not with `server.on`. Never hand-merge `webui.h`:
+merge `webui.html`, then run `tools/gzip_webui.py`. On Windows, run the
+`test_wiring.js` checks on a copy with LF line endings
+(`git -c core.autocrlf=false archive`), because they fail on CRLF sources.
+
 ## History to consult
 
 Run `git show <commit>` in the repo that owns the commit.

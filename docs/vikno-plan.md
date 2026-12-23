@@ -36,7 +36,7 @@ gap for a walk.
 
 ## Work order
 
-1. Merge upstream 3.24.0.
+1. Merge upstream 3.24.0. Done on `vikno/merge-3.24.0`; not yet on the clock.
 2. Build the simplified settings page and always start on the dashboard.
 3. Make accounts optional, with layouts for zero to three.
 4. Redraw only what changed, so the minute update cannot flash.

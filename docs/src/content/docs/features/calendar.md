@@ -7,7 +7,9 @@ The calendar screen shows what is next in your day:
 
 - at the top, today's date and the time
 - the next event large, on a card: when it starts in a coloured tag (**in 25 min**, **Tomorrow 09:00**; green **Now → 14:30** while it runs, with a bar of how far through it is), its title on up to two lines, its time range (or **all day**) and its place
-- below the card, the two events after it: the start time in a column (the weekday for an all-day event, the day under it when it is not today), the title beside it
+- below the card, the two events after it: the start time in a column (the weekday for an all-day event, the day under it when it is not today), the title beside it. One that is already running shows when it ends instead, in green (**→20:00**, **→Fri**)
+
+A long event that has begun (all day, or 8 hours and more) gives the card to the events that start before it ends, and moves to the list: a "no car" from 8:00 to 20:00 does not hide the day's appointments. So on a holiday or a birthday, any event with a time that day takes the card.
 
 The countdown moves by the minute without a new download. When an event ends, the list moves up from the events already read. The words follow the device language (Display tab: English, Português, Español, Français, Deutsch, Italiano).
 
@@ -31,7 +33,7 @@ The address gives read access to the calendar, so the device treats it as a secr
 - it is never sent back to the web page: the page only shows the host (`Set: https://calendar.google.com`), and a blank field keeps the stored address
 - it is never written to `/api/status` or the log
 - **Clear the stored address** removes it
-- the settings export keeps it in clear text, as it does the WiFi passwords
+- the settings export includes it in clear text, as it does the WiFi passwords, when a web password is set; without one the export leaves it out (v3.22.0 or later)
 
 The device does not check the server's certificate, as with the firmware's other HTTPS sources: an `https://` feed or webhook is encrypted but not authenticated. Someone who can redirect the device's traffic (a spoofed DNS answer on your network) could read the address and the feed. A relay on your LAN that checks the certificate (the nginx and Apache configs below do) avoids that.
 
@@ -70,7 +72,7 @@ A download runs while the calendar is on screen. In the carousel, moving to anot
 - **Times** with a `Z` (UTC) are exact. Times with a `TZID`, and floating times, are read in the **device's time zone** (Display tab). The `VTIMEZONE` blocks of the feed are not read: an event set in another zone than the device's shows at the wrong hour. That is rarely the case for a personal calendar.
 - **Recurring events**: daily, weekly, monthly and yearly rules, with an interval, a count or an end date, days of the week (also *the second Monday*, *the last Friday*), days of the month and months. Exceptions (`EXDATE`) and moved or cancelled single dates (`RECURRENCE-ID`) are applied. A rule outside that set (`BYSETPOS`, `BYWEEKNO`, `BYYEARDAY`, hourly rules) shows its first date only, and is counted in the status as *rules not supported*. A weekly 09:00 meeting stays at 09:00 across a daylight saving change.
 - **Cancelled** events are left out.
-- Titles and places keep their accents where the screen font has them (é, è, à, ç, ü, ñ…); other characters are left out.
+- Titles and places keep their accents where the screen font has them (é, è, à, ç, ü, ñ…). Hebrew is shown too, right to left and from the right edge, with numbers and Latin words in their own order; vowel points are left out. Other characters are left out.
 
 ## ESP8266: HTTPS feeds and the relay
 
