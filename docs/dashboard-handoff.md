@@ -130,15 +130,31 @@ operations. Prior automatic reviews required approval of specific new commits.
   `-` hides the icon, `w` is walk, `d` dry, `r` rain approaching, `s` sun,
   and `e` rain ending. The new firmware accepts both widths. It clears stale
   planner data after 150 seconds. A gray strip of `0`s means the feeds loaded
-  and no timed events overlap the display window. When a configured feed
-  fails, the tray falls back to the city and suppresses walking recommendations
-  so partial schedules cannot suggest a walk.
+  and no timed events overlap the display window. A trailing `t` marks a strip
+  for tomorrow, and the tray sends it only when the clock reports
+  `features.tomorrowPlan`.
+- When a feed fails, the tray reuses its last good copy for up to six hours
+  while other feeds stay current. Walks are suppressed until every feed loads
+  again. Without a usable copy it falls back to the city. A failed forecast
+  refresh reuses the last forecast for up to three hours. Failed downloads are
+  retried about once per minute.
+- Failed planner pushes retry after 1, 2, 4, 8, 16 and 32 seconds, then every
+  60 seconds without giving up. Each attempt sends a newly computed plan. Meter
+  pushes retry five times with the same reading before the next usage poll.
+  Dropped connections had left up to a minute between attempts, close to the
+  150-second limit after which the clock hides the planner.
+- The strip switches to tomorrow after today's last timed event ends, but not
+  before 18:00, or at 21:00 when today has no timed events. An event that is
+  still ahead or running keeps today visible, even past 21:00. Tomorrow's bar
+  is shorter to fit the **TOMORROW** label and has no current-time line. In
+  today's view, elapsed slots are drawn at half brightness.
 - The tray reads location and time zone from the clock. It normally refreshes
   calendar feeds every five minutes, caches hourly Open-Meteo forecasts for
   15 minutes, and sends planner updates roughly once per minute. The weather
   header uses the device's separate weather fetch. The outdoor indicator
   prioritizes rain ending and imminent rain, then a short sun window, then
-  a walk if at least 20 minutes fit, then sun or dry weather. The walk is capped
+  a walk if at least 20 minutes fit, then sun or dry weather. Walks need daylight
+  and an apparent temperature from -10 to 26 °C. The walk is capped
   by the forecast and by the next busy event, with a five-minute return buffer.
   The horizon is three hours, so countdowns are forecast estimates. See
   `opportunity()` for the selected thresholds. In the absence of configured

@@ -69,7 +69,9 @@ elapsed time when usage is below pace. **Edit calendars** opens
 `%USERPROFILE%\.smalltv-calendars.txt`. Save one private iCalendar feed per line,
 optionally preceded by your attendee email, then select **Refresh all**.
 The 06:00–midnight strip shows busy time in blue and tentative or free events
-in dashed orange. All-day events are excluded. The tray uses the clock's
+in dashed orange, and dims the hours that have passed. After the last timed
+event ends (from 18:00), or at 21:00 on a day without events, it shows tomorrow
+under a **TOMORROW** label. All-day events are excluded. The tray uses the clock's
 location and time zone for outdoor windows and leaves a five-minute buffer
 before busy events.
 If switching from the standalone helpers, stop them so the combined tray app
@@ -87,7 +89,7 @@ From PowerShell, use the tray Python environment, Node.js, and PlatformIO.
 
 Pass `-Python` and `-PlatformIO` to the build command when those executables
 are outside PATH. The build checks the tray imports, updates the generated
-web UI, runs its mode and calendar checks, and records the image checksum.
+web UI, runs its mode, calendar and dashboard checks, and records the image checksum.
 Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
 to the device hostname shown in its settings. The deploy command checks the
 image, device, and tray task. It uploads the image, waits for the reboot,

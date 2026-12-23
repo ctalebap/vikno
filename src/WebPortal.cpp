@@ -313,6 +313,7 @@ static void handleGetConfig() {
   feat["codex"]  = (bool)WITH_ACCOUNT_DASHBOARD;
   feat["dashboard"] = (bool)WITH_ACCOUNT_DASHBOARD;
   feat["widePlan"]  = (bool)WITH_ACCOUNT_DASHBOARD;
+  feat["tomorrowPlan"] = (bool)WITH_ACCOUNT_DASHBOARD;
   feat["radar"]  = (bool)WITH_RADAR;
   feat["rain"]   = (bool)WITH_RAIN;
   feat["calendar"] = (bool)WITH_CALENDAR;

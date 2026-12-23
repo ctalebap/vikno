@@ -21,6 +21,7 @@ from dayplanner import Planner, open_feeds
 
 
 log = logging.getLogger(__name__)
+PUSH_RETRIES = (1, 2, 4, 8, 16)  # Seconds; the next reading follows a minute later.
 WINDOWS = (("5h", "s", "sr", 5 * 60), ("7d", "w", "wr", 7 * 24 * 60))
 BAR_MODES = (("5h", "Five-hour"), ("7d", "Weekly"), ("highest", "Higher usage"))
 PREFERENCES = Path.home() / ".smalltv-meters.json"
@@ -59,6 +60,17 @@ class Meter:
         self.refresh = threading.Event()
         self.snapshot = (None, 0, "Waiting for data")
 
+    def push(self, client, payload, stop):
+        """Send one reading, waiting longer after each failure."""
+        for delay in (*PUSH_RETRIES, None):
+            try:
+                client.post(self.endpoint, json=payload).raise_for_status()
+                return True
+            except httpx.HTTPError as exc:
+                log.warning("%s clock push failed (%s)", self.name, type(exc).__name__)
+            if delay is None or self.refresh.wait(delay) or stop.is_set():
+                return False
+
     def run(self, stop, update_menu):
         with httpx.Client(timeout=8, trust_env=False) as client:
             while not stop.is_set():
@@ -76,14 +88,10 @@ class Meter:
                 else:
                     if stop.is_set():
                         break
-                    try:
-                        response = client.post(self.endpoint, json=payload)
-                        response.raise_for_status()
-                    except httpx.HTTPError as exc:
-                        status = "Clock unreachable"
-                        log.warning("%s clock push failed (%s)", self.name, type(exc).__name__)
-                    else:
+                    if self.push(client, payload, stop):
                         log.info("%s updated", self.name)
+                    else:
+                        status = "Clock unreachable"
                 self.snapshot = (payload, sampled_at, status)
                 if not stop.is_set():
                     update_menu()

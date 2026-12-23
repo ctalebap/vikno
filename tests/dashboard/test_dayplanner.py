@@ -1,0 +1,212 @@
+"""Planner checks on synthetic calendars. Run with the tray's Python environment."""
+
+from datetime import datetime, timedelta
+import logging
+from pathlib import Path
+import sys
+import threading
+import unittest
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+import httpx
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import dayplanner
+from dayplanner import Planner, intervals, opportunity, retry_delay, show_tomorrow, timeline
+import metertray
+
+ZONE = ZoneInfo("Europe/Kyiv")
+CLOCK = {"tz": "Europe/Kyiv", "lat": 50.0, "lon": 30.0}
+FEED = ("", "https://calendar.test/a.ics")
+OTHER = ("", "https://calendar.test/b.ics")
+logging.disable(logging.CRITICAL)
+
+
+def at(hour, minute=0, day=23):
+    return datetime(2026, 12, day, hour, minute, tzinfo=ZONE)
+
+
+def ics(*events):
+    body = "".join(f"BEGIN:VEVENT\r\nUID:{i}\r\nDTSTART;TZID=Europe/Kyiv:{begin:%Y%m%dT%H%M%S}\r\n"
+                   f"DTEND;TZID=Europe/Kyiv:{end:%Y%m%dT%H%M%S}\r\n{extra}END:VEVENT\r\n"
+                   for i, (begin, end, extra) in enumerate(events))
+    return f"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n{body}END:VCALENDAR\r\n".encode()
+
+
+def rows(now, feels=10, daylight=1, probability=0):
+    start = int(now.timestamp()) // 3600 * 3600
+    return [(start + i * 3600, feels, 5, 10, probability, 0, 80, daylight) for i in range(6)]
+
+
+class Client:
+    def __init__(self, feeds):
+        self.feeds = feeds
+        self.calls = 0
+
+    def get(self, url, **_):
+        self.calls += 1
+        content = self.feeds[url]
+        if content is None:
+            raise httpx.ConnectError("offline")
+        return httpx.Response(200, content=content, request=httpx.Request("GET", url))
+
+
+class PlannerCase(unittest.TestCase):
+    def setUp(self):
+        self.now, self.tick, self.feeds = at(12), 1000.0, [FEED]
+        self.forecast_ok = True
+        fake = mock.Mock(wraps=datetime)
+        fake.now = lambda zone: self.now
+        fake.min = datetime.min
+
+        def load(*_):
+            if not self.forecast_ok:
+                raise httpx.ConnectError("offline")
+            return rows(self.now)
+
+        for target, value in (("datetime", fake), ("forecast", load), ("read_feeds", lambda: self.feeds)):
+            patch = mock.patch.object(dayplanner, target, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        # isinstance() in intervals needs the real class.
+        real = mock.patch.object(dayplanner, "intervals", self.real_intervals)
+        real.start()
+        self.addCleanup(real.stop)
+        clock = mock.patch.object(dayplanner.time, "monotonic", lambda: self.tick)
+        clock.start()
+        self.addCleanup(clock.stop)
+        self.planner = Planner("http://clock.test")
+
+    @staticmethod
+    def real_intervals(raw, now, address):
+        with mock.patch.object(dayplanner, "datetime", datetime):
+            return list(intervals(raw, now, address))
+
+    def sample(self, client, tomorrow=True):
+        return self.planner.sample(client, CLOCK, True, tomorrow)
+
+    def test_failed_feed_keeps_last_copy_without_walks(self):
+        client = Client({FEED[1]: ics((at(16), at(17), ""))})
+        good = self.sample(client)
+        self.assertEqual(good[180], "w")
+        self.assertEqual(good[100:110], "2" * 10)
+        client.feeds[FEED[1]] = b"<html>sign in</html>"
+        self.tick += 301
+        stale = self.sample(client)
+        self.assertEqual(stale[:180], good[:180])
+        self.assertNotEqual(stale[180], "w")
+        self.assertIn("last good copy", self.planner.summary)
+        client.feeds[FEED[1]] = ics()
+        self.tick += 56
+        self.assertEqual(self.sample(client)[:181], "0" * 180 + "w")
+
+    def test_one_failed_feed_keeps_the_others_current(self):
+        self.feeds = [FEED, OTHER]
+        client = Client({FEED[1]: ics((at(14), at(15), "")), OTHER[1]: ics()})
+        self.sample(client)
+        client.feeds = {FEED[1]: None, OTHER[1]: ics((at(18), at(19), ""))}
+        self.tick += 301
+        plan = self.sample(client)
+        self.assertEqual((plan[80], plan[120]), ("2", "2"))
+
+    def test_copy_expires_and_first_failure_shows_no_calendar(self):
+        client = Client({FEED[1]: None})
+        self.assertEqual(self.sample(client)[:180], "3" * 180)
+        client.feeds[FEED[1]] = ics()
+        self.tick += 56
+        self.assertEqual(self.sample(client)[:180], "0" * 180)
+        client.feeds[FEED[1]] = None
+        self.tick += dayplanner.CALENDAR_LIFETIME + 1
+        plan = self.sample(client)
+        self.assertEqual(plan[:180], "3" * 180)
+        self.assertNotEqual(plan[180], "w")
+        self.tick += 1
+        self.assertEqual(self.sample(client)[:180], "3" * 180)
+
+    def test_quick_retries_do_not_refetch(self):
+        client = Client({FEED[1]: None})
+        for _ in range(5):
+            self.sample(client)
+            self.tick += 2
+        self.assertEqual(client.calls, 1)
+
+    def test_stale_copy_rolls_over_midnight(self):
+        client = Client({FEED[1]: ics((at(10, day=24), at(11, day=24), ""))})
+        self.now = at(23, 50)
+        self.sample(client)
+        client.feeds[FEED[1]] = None
+        self.now = at(0, 5, day=24)
+        self.tick += 900
+        plan = self.sample(client)
+        self.assertEqual(plan[40:50], "2" * 10)
+        self.assertNotEqual(plan[-1], "t")
+
+    def test_forecast_reused_then_dropped(self):
+        client = Client({FEED[1]: ics()})
+        self.sample(client)
+        self.forecast_ok = False
+        self.tick += 901
+        self.assertNotEqual(self.sample(client)[180], "-")
+        self.tick += dayplanner.FORECAST_LIFETIME
+        self.assertEqual(self.sample(client)[180], "-")
+
+    def test_tomorrow_only_when_clock_supports_it(self):
+        client = Client({FEED[1]: ics((at(9, day=24), at(10, day=24), ""))})
+        self.now = at(21)
+        plan = self.sample(client)
+        self.assertEqual((plan[29:41], plan[-1]), ("0" + "2" * 10 + "0", "t"))
+        self.assertEqual(self.sample(client, tomorrow=False)[:180], "0" * 180)
+
+
+class RulesCase(unittest.TestCase):
+    def test_retry_delay(self):
+        self.assertEqual([retry_delay(n) for n in (0, 1, 2, 3, 6, 7, 99)], [60, 1, 2, 4, 32, 60, 60])
+
+    def test_tomorrow_switch(self):
+        lunch = [(at(12), at(13), False)]
+        self.assertFalse(show_tomorrow(lunch, at(17, 59)))
+        self.assertTrue(show_tomorrow(lunch, at(18)))
+        late = [(at(21), at(22), True)]
+        self.assertFalse(show_tomorrow(late, at(21, 59)))
+        self.assertTrue(show_tomorrow(late, at(22)))
+        self.assertFalse(show_tomorrow([], at(20, 59)))
+        self.assertTrue(show_tomorrow([], at(21)))
+        self.assertFalse(show_tomorrow([(at(23), at(2, day=24), False)], at(23, 30)))
+
+    def test_overnight_event_clips_on_both_days(self):
+        events = [(at(23), at(7, day=24), False)]
+        self.assertEqual(timeline(events, at(12))[0], "0" * 170 + "2" * 10)
+        self.assertEqual(timeline(events, at(12), True, True)[0], "2" * 10 + "0" * 170)
+
+    def test_classification(self):
+        raw = ics((at(8), at(9), "TRANSP:TRANSPARENT\r\n"), (at(8, 30), at(9, 30), ""),
+                  (at(11), at(12), "STATUS:CANCELLED\r\n"),
+                  (at(15, day=1), at(16, day=1), "RRULE:FREQ=DAILY\r\n"))
+        strip, _ = timeline(intervals(raw, at(7), ""), at(7))
+        self.assertEqual((strip[20:25], strip[25:35], strip[50:60], strip[90:100]),
+                         ("1" * 5, "2" * 10, "0" * 10, "2" * 10))
+
+    def test_walk_limits(self):
+        now = at(12)
+        for feels, daylight, expected in ((-10, 1, "w"), (-11, 1, "d"), (26, 1, "w"),
+                                          (27, 1, "d"), (5, 0, "d")):
+            self.assertEqual(opportunity(rows(now, feels, daylight), now, 180)[0], expected)
+        self.assertNotEqual(opportunity(rows(now, 5), now, 0)[0], "w")
+
+
+class PushCase(unittest.TestCase):
+    def test_push_recovers_without_a_new_reading(self):
+        meter = metertray.Meter("Test", "http://clock.test/x", None)
+        meter.refresh = mock.Mock(wait=mock.Mock(return_value=False))
+        client = mock.Mock()
+        client.post.side_effect = [httpx.ConnectError("x"), httpx.ReadTimeout("x"), mock.Mock()]
+        self.assertTrue(meter.push(client, {"s": 1}, threading.Event()))
+        self.assertEqual([c.args[0] for c in meter.refresh.wait.call_args_list], [1, 2])
+        client.post.side_effect = httpx.ConnectError("x")
+        self.assertFalse(meter.push(client, {"s": 1}, threading.Event()))
+        self.assertEqual(client.post.call_count, 3 + 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

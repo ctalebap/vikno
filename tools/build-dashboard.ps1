@@ -10,12 +10,16 @@ Push-Location -LiteralPath $root
 try {
     & $Python -B tools/metertray.py --help
     if ($LASTEXITCODE -ne 0) { throw 'Tray import check failed.' }
+    & $Python -B tests/dashboard/test_dayplanner.py
+    if ($LASTEXITCODE -ne 0) { throw 'Day planner checks failed.' }
     & $Python -B tools/gzip_webui.py
     if ($LASTEXITCODE -ne 0) { throw 'Web UI generation failed.' }
     & node tests/mode/test_webui.js
     if ($LASTEXITCODE -ne 0) { throw 'Web UI mode checks failed.' }
     & node tests/calendar/test_webui.js
     if ($LASTEXITCODE -ne 0) { throw 'Web UI calendar checks failed.' }
+    & node tests/dashboard/test_webui.js
+    if ($LASTEXITCODE -ne 0) { throw 'Dashboard preview checks failed.' }
 
     $env:PLATFORMIO_BUILD_DIR = Join-Path $root '.pio/build'
     & $PlatformIO run -e smalltv_dashboard
