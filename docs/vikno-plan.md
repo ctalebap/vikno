@@ -1,0 +1,52 @@
+# Vikno: purpose and release plan
+
+**Vikno** (Ukrainian *вікно*, "window") is the public name chosen for this
+dashboard on 2026-12-23. The word also means a free gap between classes or
+meetings, the moment when a walk fits.
+
+## Purpose
+
+Vikno is a quiet desk display for people who manage their own time, often
+working alone from home or a shared workspace. It sits in peripheral view and
+shows how the day is filling up, the weather, AI quota, and when there is a good
+gap for a walk.
+
+- One screen. No carousel, page changes, blinking or attention-seeking alerts.
+- The calendar and walks are the core. AI usage is optional.
+- Test for a new feature: does it help someone working alone decide what to do
+  next, without interrupting them?
+
+## Decided
+
+- Claude and Codex become optional. The layout should also allow a third
+  account, such as Google Antigravity, or another service.
+- Smaller preferences stay: location, 12/24-hour time, Celsius/Fahrenheit.
+- Settings that do nothing in this build leave the web page.
+
+## Proposed, not yet confirmed
+
+- Publish from a new GitHub fork of `giovi321/smalltv-mod`, and keep the
+  current development repository private.
+- Give the dashboard its own settings page file, leaving upstream's page
+  untouched so later merges stay small.
+- Send up to three generic usage entries (name, colour, usage, reset time) from
+  the tray, so that adding a service does not need new firmware.
+- Treat Antigravity as experimental. No official quota API for other apps was
+  found. Do not sign in through Antigravity's own OAuth client.
+
+## Work order
+
+1. Merge upstream 3.24.0.
+2. Build the simplified settings page and always start on the dashboard.
+3. Make accounts optional, with layouts for zero to three.
+4. Redraw only what changed, so the minute update cannot flash.
+5. Simplify installation, and keep the clock useful without a PC.
+6. Prepare the public repository: README with photos, credits, firmware
+   downloads, automated builds and a contributor guide.
+
+## Before publishing
+
+- Upstream has used PolyForm Noncommercial 1.0.0 since 3.20.0. Keep `LICENSE`
+  and its `Required Notice` line, and distribute for noncommercial use only.
+- Credit smalltv-mod, SmallTV-ultra-mod, clawdmeter-daemon and Open-Meteo.
+- Scan the files and every outgoing commit for private data again.

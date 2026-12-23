@@ -2,6 +2,9 @@
 
 ## Start here
 
+The dashboard will be released publicly as **Vikno**. Read the
+[purpose and release plan](vikno-plan.md) before changing its scope.
+
 The deployed device is a GeekMagic SmallTV with an ESP8266 and a 240 × 240 display.
 The source of truth is the private `ctalebap/smalltv-mod` fork, branch
 `codex/account-dashboard`, with `giovi321/smalltv-mod` as upstream. In the original
