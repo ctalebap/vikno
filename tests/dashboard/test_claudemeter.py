@@ -91,6 +91,23 @@ class SignInCase(unittest.TestCase):
             self.meter.read()
         self.claude.assert_not_called()
 
+    def test_asks_every_three_minutes_and_keeps_the_last_usage_when_refused(self):
+        self.sign_in("new", 3600)
+        busy = httpx.Response(429, request=httpx.Request("GET", claudemeter.USAGE_URL))
+        with mock.patch.object(claudemeter.httpx, "get", side_effect=self.get) as get:
+            for _ in range(6):
+                self.assertTrue(self.meter.read()["ok"])
+                self.tick += 60
+            self.assertEqual(get.call_count, 2)
+            get.side_effect = lambda *_, **__: busy
+            for _ in range(12):     # up to 15 minutes after the last answer
+                self.assertTrue(self.meter.read()["ok"])
+                self.tick += 60
+            self.assertEqual(get.call_count, 2 + 4)
+            self.tick += 60
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.meter.read()
+
 
 if __name__ == "__main__":
     unittest.main()

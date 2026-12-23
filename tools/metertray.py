@@ -1,4 +1,4 @@
-"""One notification-area icon for the SmallTV feeds: calendar, Claude and Codex.
+"""One notification-area icon for the SmallTV feeds: calendar, Claude, Codex and Antigravity.
 
 Each account is optional. Without any, the tray still sends the calendar."""
 
@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 from pystray import Icon, Menu, MenuItem
 from zeroconf import ServiceBrowser, Zeroconf
 
+import antigravitymeter
 import claudemeter
 import codexmeter
 from dayplanner import Planner, open_feeds
@@ -188,10 +189,11 @@ def make_icon(bars=()):
         draw.line((32, 6, 32, 57), fill="#ffa500", width=6)
         draw.line((6, 32, 57, 32), fill="#ffa500", width=6)
         return image
-    left, width, height = 2, 60, 30
-    top = (64 - 34 * len(bars) + 4) // 2
+    left, width = 2, 60
+    height, gap = (30, 4) if len(bars) < 3 else (16, 8)
+    top = (64 - (height + gap) * len(bars) + gap) // 2
     for row, (color, amounts) in enumerate(bars):
-        y = top + 34 * row
+        y = top + (height + gap) * row
         bottom = y + height - 1
         draw.rectangle((left, y, left + width - 1, bottom), fill="#565f69")
         if amounts is None:
@@ -208,7 +210,8 @@ def make_icon(bars=()):
             # Four source pixels keep the tick visible at 16 px tray size.
             tick_width = min(4, width - filled)
             tick_x = left + max(filled, min(pace - tick_width // 2, width - tick_width))
-            draw.rectangle((tick_x, y + 9, tick_x + tick_width - 1, y + 20), fill="#bfc1c3")
+            tick_y = y + (height - 12) // 2
+            draw.rectangle((tick_x, tick_y, tick_x + tick_width - 1, tick_y + 11), fill="#bfc1c3")
     return image
 
 
@@ -222,6 +225,8 @@ def main():
     parser.add_argument("--claude-bin", type=Path,
                         help="Directory containing the native Claude Code executable")
     parser.add_argument("--no-codex", action="store_true", help="Do not read Codex usage")
+    parser.add_argument("--antigravity", nargs="?", const="gemini", choices=antigravitymeter.MODELS,
+                        help="Experimental: read Antigravity usage of these models (default: gemini)")
     args = parser.parse_args()
     if args.find:
         print("\n".join(find_clocks()))
@@ -239,6 +244,9 @@ def main():
     if codex:
         meters.append(Meter("Codex", base + codexmeter.PUSH_PATH,
                             lambda: codexmeter.build_payload(codex.rate_limits()), "#45d5b3"))
+    antigravity = antigravitymeter.AntigravityUsage(args.antigravity) if args.antigravity else None
+    if antigravity:
+        meters.append(Meter(antigravitymeter.NAME, base + "/api/usage3", antigravity.read, antigravitymeter.COLOR))
     stop = threading.Event()
     update_lock = threading.Lock()
     workers = []
@@ -256,6 +264,8 @@ def main():
 
     def refresh_all(_icon, _item):
         planner.refresh.set()
+        if antigravity:
+            antigravity.ask_again()
         for meter in meters:
             meter.refresh.set()
 

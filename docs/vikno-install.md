@@ -70,6 +70,8 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 - Claude usage is read from Anthropic with the Claude Code sign-in on this
   computer. Codex usage comes from the Codex app. The clock receives percentages
   and reset times.
+- Antigravity usage is experimental and off unless you choose it. Its own `agy`
+  tool asks Google for it, with its own sign-in.
 - The clock and the tray app send your location to Open-Meteo for the weather.
 
 ## If something does not work
@@ -77,5 +79,8 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 - **No clock found:** connect the computer and the clock to the same network, or
   pass the address: `tools\install-tray.cmd -Clock 192.0.2.10`.
 - **No readings:** look in `%USERPROFILE%\.smalltv-meters.log`.
+- **No Antigravity readings:** run `agy usage` in a terminal. It must be version
+  1.5.22 or newer and signed in; `agy login` signs in. Then choose **Refresh all**.
+  After a failure the app waits longer each time, up to six hours.
 - **Another task already sends data:** disable that task first. Two senders
   would overwrite each other.

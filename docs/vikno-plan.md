@@ -28,8 +28,10 @@ gap for a walk.
 
 - Publish from a new GitHub fork of `giovi321/smalltv-mod`, and keep the
   current development repository private.
-- Treat Antigravity as experimental. No official quota API for other apps was
-  found. Do not sign in through Antigravity's own OAuth client.
+- Treat Antigravity as experimental and leave it off by default. There is no
+  quota API, but Google documents `agy usage --json` for scripts. Do not sign in
+  through Antigravity's own OAuth client or read its sign-in. Built on
+  `vikno/antigravity-usage` and running on the clock since 2026-12-23.
 
 ## Work order
 
