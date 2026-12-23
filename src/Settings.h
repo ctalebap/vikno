@@ -74,6 +74,19 @@ struct UsageSettings {
 };
 
 #if WITH_ACCOUNT_DASHBOARD
+// Which AI accounts the dashboard shows. An account starts on Auto: it takes no
+// room until its first reading, which turns it On, so the layout is the same
+// after a restart. Off hides it whatever arrives.
+enum AccountShow : uint8_t { ACCOUNT_AUTO, ACCOUNT_ON, ACCOUNT_OFF };
+
+struct AccountSettings {
+  AccountShow claude, codex, other;
+
+  void setDefaults() { claude = codex = other = ACCOUNT_AUTO; }
+  void toJson(JsonObject o) const;
+  void fromJson(JsonObjectConst o);
+};
+
 struct WeatherSettings {
   String webhookUrl;    // empty selects the direct Open-Meteo feed
   String city;
@@ -294,6 +307,7 @@ struct Settings {
 #if WITH_ACCOUNT_DASHBOARD
   UsageSettings   codex;
   WeatherSettings weather;
+  AccountSettings accounts;
 #endif
   RadarSettings   radar;
   RainSettings    rain;

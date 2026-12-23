@@ -49,10 +49,16 @@ static constexpr uint16_t CLAUDE = 0xDBAA;
 static constexpr uint16_t CODEX = 0x150F;
 static constexpr uint16_t MUTED = 0xA514;
 static constexpr uint16_t TRACK = 0x2124;
-static constexpr int CLAUDE_Y = 106;
-static constexpr int CODEX_Y = 175;
-static constexpr int ROW_STEP = 34;
+static constexpr int HEADER_HEIGHT = 100;
 static constexpr int WEEK_MINUTES = 7 * 24 * 60;
+
+// Where the usage rows go for 1, 2 and 3 accounts: the first row, the 7-day row
+// below it, the next account, and the height of the characters.
+struct MeterLayout { uint8_t first, week, account, scale; };
+static constexpr MeterLayout METERS[] = {{122, 58, 0, 4}, {106, 34, 69, 3}, {106, 21, 46, 2}};
+
+// Top of the header. Without any account it moves to the middle of the screen.
+static int top = 0;
 
 static void text(Arduino_GFX& g, int x, int y, int size, uint16_t color,
                  const char* value, int width, int heightScale = 0) {
@@ -78,12 +84,12 @@ static void formatReset(int minutes, char* out, size_t size) {
 
 static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
                     float used, int reset, int windowMinutes, uint16_t brand,
-                    const char* unavailable) {
+                    const char* unavailable, int scale) {
   // 2-char window, 4-char percentage and 6-char reset fit beside the bar at 240 px.
   constexpr int barX = 101;
   constexpr int barWidth = 62;
-  constexpr int barHeight = 21;
-  text(g, 2, y, 2, brand, window, 2, 3);
+  const int barHeight = 7 * scale;   // the visible part of the characters
+  text(g, 2, y, 2, brand, window, 2, scale);
   char percent[8] = "  --";
   char countdown[12];
   strlcpy(countdown, unavailable, sizeof(countdown));
@@ -98,26 +104,28 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
     pace = (int)lroundf(barWidth * (float)elapsed / windowMinutes);
   }
   int onPace = min(filled, pace);
-  text(g, 27, y, 3, C_WHITE, percent, 4);
+  text(g, 27, y, 3, C_WHITE, percent, 4, scale);
   if (onPace) g.fillRect(barX, y, onPace, barHeight, brand);
   if (filled > onPace) g.fillRect(barX + onPace, y, filled - onPace, barHeight, C_YELLOW);
   if (filled < barWidth)
     g.fillRect(barX + filled, y, barWidth - filled, barHeight, TRACK);
   if (windowMinutes == WEEK_MINUTES && filled < pace) {
-    constexpr int tickHeight = 17;
+    const int tickHeight = barHeight - 4;
     int tickWidth = min(2, barWidth - filled);
     g.fillRect(barX + min(pace, barWidth - tickWidth),
                y + (barHeight - tickHeight) / 2, tickWidth, tickHeight, MUTED);
   }
-  text(g, 167, y, 2, C_WHITE, countdown, 6, 3);
+  text(g, 167, y, 2, C_WHITE, countdown, 6, scale);
 }
 
 static void drawMeter(Arduino_GFX& g, int y, uint16_t color,
                       bool fresh, bool error, bool hasSession, float session,
-                      int sessionReset, float weekly, int weeklyReset) {
+                      int sessionReset, float weekly, int weeklyReset,
+                      const MeterLayout& layout) {
   const char* unavailable = fresh ? "--" : error ? "error" : "wait";
-  drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable);
-  drawRow(g, y + ROW_STEP, "7d", fresh, weekly, weeklyReset, WEEK_MINUTES, color, unavailable);
+  drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable, layout.scale);
+  drawRow(g, y + layout.week, "7d", fresh, weekly, weeklyReset, WEEK_MINUTES, color,
+          unavailable, layout.scale);
 }
 
 static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDay) {
@@ -169,17 +177,17 @@ static uint16_t dimmed(uint16_t color) { return (color >> 1) & 0x7BEF; }
 static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
   const char* data = dashboardPlan();
   bool tomorrow = *data && data[strlen(data) - 1] == 't';
-  g.fillRect(2, 65, PLAN_SLOTS, 34, C_BLACK);
+  g.fillRect(2, top + 65, PLAN_SLOTS, 34, C_BLACK);
   if (!*data || data[0] == '3') {
-    text(g, 2, 81, 2, MUTED, city.c_str(), 10);
+    text(g, 2, top + 81, 2, MUTED, city.c_str(), 10);
   } else {
     int width = planSlots;
     int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
     int firstMinute = planSlots == PLAN_SLOTS ? 6 * 60 : 8 * 60;
     // Tomorrow's strip is shorter to leave room for its label.
-    int barY = tomorrow ? 75 : 66;
-    int barHeight = 88 - barY;
-    if (tomorrow) text(g, 2, 65, 2, AMBER, "TOMORROW", 8, 1);
+    int barY = top + (tomorrow ? 75 : 66);
+    int barHeight = top + 88 - barY;
+    if (tomorrow) text(g, 2, top + 65, 2, AMBER, "TOMORROW", 8, 1);
     for (int i = 0; i < width; ++i) {
       bool past = !tomorrow && firstMinute + (i + 1) * 6 <= minute;
       uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
@@ -192,15 +200,15 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     for (int x = 0; x <= width; x += tickInterval) {
       int tickMinute = firstMinute + x * 6;
       if (tickMinute == 12 * 60 || tickMinute == 18 * 60)
-        g.fillRect(2 + x, 89, 2, 9, 0xDEDB);
+        g.fillRect(2 + x, top + 89, 2, 9, 0xDEDB);
       else
-        g.drawFastVLine(2 + min(x, width - 1), 93, 5, MUTED);
+        g.drawFastVLine(2 + min(x, width - 1), top + 93, 5, MUTED);
     }
     if (!tomorrow && minute >= firstMinute && minute < firstMinute + width * 6)
-      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), 65, 2, 24, C_WHITE);
+      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), top + 65, 2, 24, C_WHITE);
   }
-  constexpr int centerY = 77;
-  g.fillRect(182, 65, 58, 34, C_BLACK);
+  const int centerY = top + 77;
+  g.fillRect(182, top + 65, 58, 34, C_BLACK);
   if (!*data || data[planSlots] == '-') return;
   char icon = data[planSlots];
   uint16_t color = 0x74FF;
@@ -242,7 +250,7 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
 }
 
 static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
-  constexpr int y = 47;
+  const int y = top + 47;
   g.fillRect(x, y, 48, 16, C_BLACK);
   if (!visible) return;
   char number[12];
@@ -272,24 +280,33 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
     if (!weather.format24h) suffix = now.tm_hour < 12 ? "AM" : "PM";
   }
 
-  text(g, 2, 3, 4, AMBER, time, 5, 5);
-  text(g, 100, 39, 2, MUTED, suffix, 2, 1);
-  text(g, 2, 47, 2, C_WHITE, date, 10);
+  text(g, 2, top + 3, 4, AMBER, time, 5, 5);
+  text(g, 100, top + 39, 2, MUTED, suffix, 2, 1);
+  text(g, 2, top + 47, 2, C_WHITE, date, 10);
   drawPlan(g, weather.city, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
 
   char humidity[8] = "";
   bool showNext = showWeather && wx.nextValid;
   if (showWeather && weather.showHumidity && wx.humidity >= 0 && wx.humidity <= 100)
     snprintf(humidity, sizeof(humidity), "%d%%", wx.humidity);
-  text(g, 132, 2, 2, MUTED, humidity, 4);
-  text(g, 180, 2, 2, MUTED, showNext ? (wx.isDay ? "NIGHT" : "DAY") : "", 5);
+  text(g, 132, top + 2, 2, MUTED, humidity, 4);
+  text(g, 180, top + 2, 2, MUTED, showNext ? (wx.isDay ? "NIGHT" : "DAY") : "", 5);
   drawTemperature(g, 132, showWeather, wx.tempNow);
   drawTemperature(g, 192, showNext, wx.nextTemp);
   if (redrawIcon) {
-    g.fillRect(132, 18, 108, 28, C_BLACK);
-    if (showWeather) drawMiniIcon(&g, 149, 32, wx.kind, wx.isDay);
-    if (showNext) drawMiniIcon(&g, 210, 32, wx.nextKind, !wx.isDay);
+    g.fillRect(132, top + 18, 108, 28, C_BLACK);
+    if (showWeather) drawMiniIcon(&g, 149, top + 32, wx.kind, wx.isDay);
+    if (showNext) drawMiniIcon(&g, 210, top + 32, wx.nextKind, !wx.isDay);
   }
+}
+
+static bool shown(AccountShow show, bool valid, const String& url) {
+  return show == ACCOUNT_ON || (show == ACCOUNT_AUTO && (valid || url.length() >= 8));
+}
+
+static uint16_t color565(const char* hex) {
+  uint32_t rgb = strtoul(hex, nullptr, 16);
+  return ((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F);
 }
 
 void DashMode::begin(const Settings& s) {
@@ -307,6 +324,15 @@ void DashMode::service(const Settings& s) {
   if (s.codex.usageUrl.length() >= 8) codexService(s);
   weatherService(s);
 
+  const UsageData& u = usageGet();
+  const CodexData& c = codexGet();
+  const OtherData& o = otherGet();
+  const bool showClaude = shown(s.accounts.claude, u.valid, s.usage.usageUrl);
+  const bool showCodex = shown(s.accounts.codex, c.valid, s.codex.usageUrl);
+  const bool showOther = shown(s.accounts.other, o.valid, String());
+  const int accounts = showClaude + showCodex + showOther;
+  if (accounts != accounts_) needRender_ = true;
+
   tm now{};
   bool haveTime = clockNow(now);
   uint32_t uptime = millis();
@@ -319,23 +345,36 @@ void DashMode::service(const Settings& s) {
   planChanged = false;
   if (needRender_) {
     g->fillScreen(C_BLACK);
-    g->drawFastHLine(2, 100, TFT_WIDTH - 4, TRACK);
-    g->drawFastHLine(2, 169, TFT_WIDTH - 4, TRACK);
+    top = accounts ? 0 : (TFT_HEIGHT - HEADER_HEIGHT) / 2;
+    for (int i = 0; i < accounts; ++i)
+      g->drawFastHLine(2, HEADER_HEIGHT + i * METERS[accounts - 1].account, TFT_WIDTH - 4, TRACK);
   }
   const WeatherData& wx = weatherGet();
   int icon = (s.weather.enabled && wx.valid)
       ? ((int)wx.kind * 2 + (int)wx.isDay) * 16 + (wx.nextValid ? wx.nextKind : 15) : -1;
   drawHeader(*g, s, now, haveTime, needRender_ || icon != lastIcon_);
 
-  const UsageData& u = usageGet();
-  const CodexData& c = codexGet();
-  bool uFresh = usageFresh((uint32_t)s.usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
-  bool cFresh = codexFresh((uint32_t)s.codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
-  drawMeter(*g, CLAUDE_Y, CLAUDE, uFresh, u.error, !s.usage.hide5h,
-            u.sessionPct, u.sessionResetMin, u.weeklyPct, u.weeklyResetMin);
-  drawMeter(*g, CODEX_Y, CODEX, cFresh, c.error, c.hasSession(),
-            c.sessionPct, c.sessionResetMin, c.weeklyPct, c.weeklyResetMin);
+  if (accounts) {
+    const MeterLayout& layout = METERS[accounts - 1];
+    int y = layout.first;
+    if (showClaude) {
+      bool fresh = usageFresh((uint32_t)s.usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
+      drawMeter(*g, y, CLAUDE, fresh, u.error, !s.usage.hide5h,
+                u.sessionPct, u.sessionResetMin, u.weeklyPct, u.weeklyResetMin, layout);
+      y += layout.account;
+    }
+    if (showCodex) {
+      bool fresh = codexFresh((uint32_t)s.codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS);
+      drawMeter(*g, y, CODEX, fresh, c.error, c.hasSession(),
+                c.sessionPct, c.sessionResetMin, c.weeklyPct, c.weeklyResetMin, layout);
+      y += layout.account;
+    }
+    if (showOther)
+      drawMeter(*g, y, color565(o.color), otherFresh(), o.error, o.hasSession(),
+                o.sessionPct, o.sessionResetMin, o.weeklyPct, o.weeklyResetMin, layout);
+  }
 
+  accounts_ = accounts;
   lastMinute_ = minute;
   lastDrawMs_ = uptime;
   lastIcon_ = icon;

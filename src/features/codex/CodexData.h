@@ -36,3 +36,10 @@ struct CodexData {
     lastOkMs = 0;
   }
 };
+
+// The third account of the dashboard: any service, named and coloured by
+// whatever sends its readings.
+struct OtherData : CodexData {
+  char     name[17] = "Other";
+  char     color[7] = "9b8afb";   // RRGGBB
+};

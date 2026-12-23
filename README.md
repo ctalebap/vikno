@@ -78,6 +78,26 @@ before busy events.
 If switching from the standalone helpers, stop them so the combined tray app
 is the only sender.
 
+### AI accounts
+
+The screen shows up to three accounts and adapts its layout to none, one, two or
+three. An account appears with its first reading and keeps its place after a
+restart; untick it under **AI usage** on the settings page to hide it. Without
+any account, the clock, weather and calendar move to the middle.
+
+Leave out `--claude-helper` if you do not use Claude. Codex is skipped when its
+CLI is not installed, or with `--no-codex`.
+
+Any other service can fill the third place. Send its usage about once a minute:
+
+```powershell
+curl.exe -X POST http://smalltv.local/api/usage3 -H "Content-Type: application/json" -d '{"n":"My service","c":"9b8afb","s":12,"sr":142,"w":30,"wr":4200}'
+```
+
+`n` is the name on the settings page and `c` the colour (RRGGBB), both optional.
+`s` is the percentage used in the 5-hour window and `sr` the minutes until it
+resets; leave them out if there is none. `w` and `wr` are the same for the week.
+
 ### Build and deploy the dashboard
 
 From PowerShell, use the tray Python environment, Node.js, and PlatformIO.

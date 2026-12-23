@@ -8,6 +8,7 @@
 #include <math.h>
 
 static CodexData g_codex;
+static OtherData g_other;
 static uint32_t  g_nextPollMs = 0;
 static bool      g_inited = false;
 
@@ -78,6 +79,27 @@ bool codexApply(const String& body) {
   JsonDocument doc;
   if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) return false;
   return applyCodexDoc(g_codex, doc);
+}
+
+const OtherData& otherGet() { return g_other; }
+
+bool otherFresh() {
+  return g_other.valid && millis() - g_other.lastOkMs <= 120000UL + USAGE_STALE_GRACE_MS;   // two missed one-minute pushes
+}
+
+bool otherApply(const String& body) {
+  JsonDocument filter; codexFilter(filter);
+  filter["n"] = true; filter["c"] = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, body, DeserializationOption::Filter(filter))) return false;
+  const char* color = doc["c"] | "";
+  if (*color == '#') ++color;
+  if (*color && (strlen(color) != 6 || strspn(color, "0123456789abcdefABCDEF") != 6)) return false;
+  if (!applyCodexDoc(g_other, doc)) return false;
+  const char* name = doc["n"] | "";
+  if (*name) strlcpy(g_other.name, name, sizeof(g_other.name));
+  if (*color) strlcpy(g_other.color, color, sizeof(g_other.color));
+  return true;
 }
 
 // ---- one HTTP(S) GET + parse (mirrors UsageClient::fetchUsage) --------------

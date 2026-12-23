@@ -1,4 +1,6 @@
-"""One notification-area icon for the Claude and Codex SmallTV feeds."""
+"""One notification-area icon for the SmallTV feeds: calendar, Claude and Codex.
+
+Each account is optional. Without any, the tray still sends the calendar."""
 
 import argparse
 import importlib
@@ -53,8 +55,9 @@ def reset_text(minutes):
 
 
 class Meter:
-    def __init__(self, name, endpoint, read):
+    def __init__(self, name, endpoint, read, color="#9b8afb"):
         self.name = name
+        self.color = color
         self.endpoint = endpoint
         self.read = read
         self.refresh = threading.Event()
@@ -127,11 +130,19 @@ class Meter:
         return max(windows, key=lambda window: (window[0], -window[1]), default=None)
 
 
-def make_icon(claude=None, codex=None):
+def make_icon(bars=()):
+    """Draw one bar for each (color, amounts), or a window when there is none."""
     image = Image.new("RGBA", (64, 64))
     draw = ImageDraw.Draw(image)
+    if not bars:
+        draw.rounded_rectangle((6, 6, 57, 57), radius=8, outline="#ffa500", width=7)
+        draw.line((32, 6, 32, 57), fill="#ffa500", width=6)
+        draw.line((6, 32, 57, 32), fill="#ffa500", width=6)
+        return image
     left, width, height = 2, 60, 30
-    for y, amounts, color in ((0, claude, "#ef9b73"), (34, codex, "#45d5b3")):
+    top = (64 - 34 * len(bars) + 4) // 2
+    for row, (color, amounts) in enumerate(bars):
+        y = top + 34 * row
         bottom = y + height - 1
         draw.rectangle((left, y, left + width - 1, bottom), fill="#565f69")
         if amounts is None:
@@ -155,45 +166,46 @@ def make_icon(claude=None, codex=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clock", required=True, help="Clock hostname or IP address")
-    parser.add_argument("--claude-helper", required=True, type=Path,
-                        help="Directory containing clawdmeter_daemon.py")
+    parser.add_argument("--claude-helper", type=Path,
+                        help="Directory containing clawdmeter_daemon.py; leave out without Claude")
     parser.add_argument("--claude-bin", type=Path,
                         help="Directory containing the native Claude Code executable")
+    parser.add_argument("--no-codex", action="store_true", help="Do not read Codex usage")
     args = parser.parse_args()
 
     if args.claude_bin:
         os.environ["PATH"] = str(args.claude_bin.resolve()) + os.pathsep + os.environ.get("PATH", "")
-    sys.path.insert(0, str(args.claude_helper.resolve()))
-    claude = importlib.import_module("clawdmeter_daemon")
-    executable = codexmeter.find_codex()
-    if not executable:
-        parser.error("Codex CLI was not found")
-    codex = codexmeter.CodexAppServer(executable)
     base = f"http://{args.clock}"
     planner = Planner(base)
+    meters = []
+    if args.claude_helper:
+        sys.path.insert(0, str(args.claude_helper.resolve()))
+        claude = importlib.import_module("clawdmeter_daemon")
 
-    def read_claude():
-        if claude.do_poll():
-            return claude.state.get_payload()
-        return None
+        def read_claude():
+            if claude.do_poll():
+                return claude.state.get_payload()
+            return None
 
-    meters = (
-        Meter("Claude Code", base + "/api/usage", read_claude),
-        Meter("Codex", base + codexmeter.PUSH_PATH, lambda: codexmeter.build_payload(codex.rate_limits())),
-    )
+        meters.append(Meter("Claude Code", base + "/api/usage", read_claude, "#ef9b73"))
+    executable = None if args.no_codex else codexmeter.find_codex()
+    codex = codexmeter.CodexAppServer(executable) if executable else None
+    if codex:
+        meters.append(Meter("Codex", base + codexmeter.PUSH_PATH,
+                            lambda: codexmeter.build_payload(codex.rate_limits()), "#45d5b3"))
     stop = threading.Event()
     update_lock = threading.Lock()
     workers = []
     bar_mode = load_bar_mode()
 
-    def refresh_both(_icon, _item):
+    def refresh_all(_icon, _item):
         planner.refresh.set()
         for meter in meters:
             meter.refresh.set()
 
     def quit_tray(icon, _item):
         stop.set()
-        refresh_both(icon, _item)
+        refresh_all(icon, _item)
         icon.stop()
 
     def menu_summary(meter):
@@ -211,15 +223,16 @@ def main():
     menu = Menu(
         *(menu_summary(meter) for meter in meters),
         Menu.SEPARATOR,
-        MenuItem("Tray bars", Menu(*(bar_mode_item(value, label) for value, label in BAR_MODES))),
+        MenuItem("Tray bars", Menu(*(bar_mode_item(value, label) for value, label in BAR_MODES)),
+                 visible=bool(meters)),
         MenuItem(lambda _: planner.summary, None, enabled=False),
         MenuItem("Edit calendars", lambda: open_feeds()),
-        MenuItem("Refresh all", refresh_both, default=True),
+        MenuItem("Refresh all", refresh_all, default=True),
         MenuItem("Open clock settings", lambda: webbrowser.open(base)),
         MenuItem("Quit", quit_tray),
     )
-    icon = Icon("smalltv-meters", make_icon(), "SmallTV usage meters", menu)
-    icon_values = (None, None)
+    icon = Icon("smalltv-meters", make_icon([(meter.color, None) for meter in meters]), "SmallTV", menu)
+    icon_values = None
 
     def update_menu():
         nonlocal icon_values
@@ -227,9 +240,9 @@ def main():
             if not stop.is_set():
                 values = tuple(meter.icon_amounts(bar_mode) for meter in meters)
                 if values != icon_values:
-                    icon.icon = make_icon(*values)
+                    icon.icon = make_icon([(meter.color, value) for meter, value in zip(meters, values)])
                     icon_values = values
-                icon.title = "\n".join(meter.summary(detail=False) for meter in meters)
+                icon.title = "\n".join(meter.summary(detail=False) for meter in meters) or planner.summary
                 icon.update_menu()
 
     def start_workers(tray):
@@ -251,10 +264,11 @@ def main():
         icon.run(setup=start_workers)
     finally:
         stop.set()
-        refresh_both(icon, None)
+        refresh_all(icon, None)
         for worker in workers:
             worker.join()
-        codex.stop()
+        if codex:
+            codex.stop()
 
 
 if __name__ == "__main__":

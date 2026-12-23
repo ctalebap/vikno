@@ -28,8 +28,6 @@ gap for a walk.
 
 - Publish from a new GitHub fork of `giovi321/smalltv-mod`, and keep the
   current development repository private.
-- Send up to three generic usage entries (name, colour, usage, reset time) from
-  the tray, so that adding a service does not need new firmware.
 - Treat Antigravity as experimental. No official quota API for other apps was
   found. Do not sign in through Antigravity's own OAuth client.
 
@@ -41,7 +39,9 @@ gap for a walk.
    on `vikno/settings-page` and running on the clock since 2026-12-23. With
    the longer send limit (`sendBody`), 66 of 66 page loads were complete at
    about -75 dBm; before it, up to half were cut short.
-3. Make accounts optional, with layouts for zero to three.
+3. Make accounts optional, with layouts for zero to three. Built on
+   `vikno/optional-accounts`: Claude and Codex keep their endpoints, and
+   `/api/usage3` takes any other service with a name and a colour.
 4. Redraw only what changed, so the minute update cannot flash.
 5. Simplify installation, and keep the clock useful without a PC.
 6. Prepare the public repository: README with photos, credits, firmware

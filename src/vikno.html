@@ -31,6 +31,7 @@ input[type=file]{max-width:100%}
 .chk{display:flex;align-items:center;gap:10px;min-height:40px}
 .chk input{width:19px;height:19px;accent-color:var(--acc);flex:0 0 auto}
 .chk label{margin:0;color:var(--fg);font-size:15px}
+.chk .muted{margin-left:auto;text-align:right}
 .btn{min-height:42px;background:var(--acc);color:#1c1200;border:0;padding:8px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
 .btn.sec{background:#2a3037;color:var(--fg)}
 .btn.danger{background:none;border:1px solid var(--red);color:var(--red)}
@@ -89,10 +90,12 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
  </div>
 
  <div class="card"><h2>AI usage</h2>
-  <div class="kv"><span>Claude</span><span id="claudeState" class="muted">-</span></div>
-  <div class="kv"><span>Codex</span><span id="codexState" class="muted">-</span></div>
+  <div class="chk"><input id="showClaude" type="checkbox"><label for="showClaude">Claude</label><span id="claudeState" class="muted">-</span></div>
+  <div class="chk"><input id="showCodex" type="checkbox"><label for="showCodex">Codex</label><span id="codexState" class="muted">-</span></div>
+  <div class="chk"><input id="showOther" type="checkbox"><label for="showOther" id="otherName">Other</label><span id="otherState" class="muted">-</span></div>
+  <h3>Options</h3>
   <div class="chk"><input id="claude5h" type="checkbox"><label for="claude5h">Show Claude's 5-hour limit</label></div>
-  <small>The tray app sends these too. Turn off the 5-hour limit if your plan has only a weekly one.</small>
+  <small>Ticked accounts appear on the screen once they send a first reading. The tray app sends Claude and Codex; <b>Other</b> can be any service that posts its usage to the clock. Turn off the 5-hour limit if your plan has only a weekly one.</small>
  </div>
 
  <div class="card"><h2>Brightness</h2>
@@ -234,22 +237,23 @@ function micon(c,cx,cy,kind,isDay,scale){var r=9*(scale||1);c.save();
  c.restore();}
 var MDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable){
- mtxt(c,label,2,y,2,brand,3);
+function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable,scale){
+ var height=7*scale;
+ mtxt(c,label,2,y,2,brand,scale);
  var value=available?Math.max(0,Math.min(100,pct)):0;
  var filled=Math.round(62*value/100);
- mtxt(c,available?String(Math.round(value)).padStart(3,' ')+'%':'  --',27,y,3,MC.white);
+ mtxt(c,available?String(Math.round(value)).padStart(3,' ')+'%':'  --',27,y,3,MC.white,scale);
  var elapsed=windowMinutes-Math.max(0,Math.min(windowMinutes,reset));
  var pace=available?Math.round(62*elapsed/windowMinutes):0;
  var onPace=Math.min(filled,pace);
- c.fillStyle=MC.barbg;c.fillRect(101,y,62,21);
- c.fillStyle=brand;c.fillRect(101,y,onPace,21);
- c.fillStyle='#ff0';c.fillRect(101+onPace,y,filled-onPace,21);
+ c.fillStyle=MC.barbg;c.fillRect(101,y,62,height);
+ c.fillStyle=brand;c.fillRect(101,y,onPace,height);
+ c.fillStyle='#ff0';c.fillRect(101+onPace,y,filled-onPace,height);
  if(windowMinutes===7*24*60&&filled<pace){
   var tickWidth=Math.min(2,62-filled);
-  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,62-tickWidth),y+2,tickWidth,17);
+  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,62-tickWidth),y+2,tickWidth,height-4);
  }
- mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,3);
+ mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,scale);
 }
 
 function mtemperature(c,x,value){
@@ -260,8 +264,32 @@ function mtemperature(c,x,value){
  c.strokeStyle=MC.white;c.lineWidth=1;c.beginPath();c.arc(degreeX,50,2,0,2*Math.PI);c.stroke();
 }
 
+// The accounts on the screen, as shown() in DashMode.cpp decides.
+function maccounts(st,cfg){
+ var set=cfg.accounts||{},cl=st.claude||{},cx=st.codex||{},ot=st.other||{};
+ function on(name,d,url){return set[name]==='on'||set[name]!=='off'&&!!(d.valid||(url||'').length>=8)}
+ return [on('claude',cl,(cfg.usage||{}).usageUrl)&&{d:cl,s:!(cfg.usage&&cfg.usage.hide5h),brand:MC.claude},
+  on('codex',cx,(cfg.codex||{}).usageUrl)&&{d:cx,s:cx.s>=0,brand:MC.teal},
+  on('other',ot)&&{d:ot,s:ot.s>=0,brand:'#'+(st.otherColor||'9b8afb')}].filter(Boolean);
+}
+// First row, 7-day row, next account and character height for 1 to 3 accounts.
+var MLAYOUT=[[122,58,0,4],[106,34,69,3],[106,21,46,2]];
+
 function mdrawAll(c,st,cfg){
- var w=cfg.weather||{},wx=st.wx||{},cl=st.claude||{},cx=st.codex||{};
+ var accounts=maccounts(st,cfg);
+ c.save();if(!accounts.length)c.translate(0,70);
+ mheader(c,st,cfg);c.restore();
+ var layout=MLAYOUT[accounts.length-1];
+ accounts.forEach(function(a,i){
+  var y=layout[0]+i*layout[2],d=a.d,unavailable=d.fresh?'--':d.error?'error':'wait';
+  c.fillStyle=MC.rule;c.fillRect(2,100+i*layout[2],236,1);
+  mrow(c,y,'5h',d.fresh&&a.s,d.s,d.sr,5*60,a.brand,unavailable,layout[3]);
+  mrow(c,y+layout[1],'7d',d.fresh,d.w,d.wr,7*24*60,a.brand,unavailable,layout[3]);
+ });
+}
+
+function mheader(c,st,cfg){
+ var w=cfg.weather||{},wx=st.wx||{};
  var wxOn=w.enabled&&wx.valid;
  var parts=st.time?st.time.split(' '):[];
  var clock='--:--';
@@ -325,14 +353,6 @@ function mdrawAll(c,st,cfg){
    mtemperature(c,192,wx.next.temp);
   }
  }
- c.fillStyle=MC.rule;c.fillRect(2,100,236,1);c.fillRect(2,169,236,1);
- function meter(y,d,hasSession,brand){
-  var unavailable=d.fresh?'--':d.error?'error':'wait';
-  mrow(c,y,'5h',d.fresh&&hasSession,d.s,d.sr,5*60,brand,unavailable);
-  mrow(c,y+34,'7d',d.fresh,d.w,d.wr,7*24*60,brand,unavailable);
- }
- meter(106,cl,!(cfg.usage&&cfg.usage.hide5h),MC.claude);
- meter(175,cx,cx.s>=0,MC.teal);
 }
 
 // tabs
@@ -361,6 +381,11 @@ function placePick(){var p=PLACES[+gv('locRes')];if(!p)return;
  changed()}
 
 // dashboard form
+var ACCOUNTS=['claude','codex','other'];
+function showId(n){return 'show'+n[0].toUpperCase()+n.slice(1)}
+// "auto" waits for a first reading; the clock then turns it into "on".
+function collectAccounts(){var a=C.accounts||{},o={};
+ ACCOUNTS.forEach(function(n){o[n]=!gc(showId(n))?'off':a[n]==='on'?'on':'auto'});return o}
 var RANGES=['brightness','nightLevel','sunLow','rGain','gGain','bGain'];
 function refreshForm(){
  RANGES.forEach(function(id){$(id+'Val').textContent=gv(id)});
@@ -377,6 +402,7 @@ function fill(c){C=c;
  sv('timeFormat',w.format24h===false?'12':'24');
  sc('weatherOn',w.enabled!==false);sc('humidity',w.showHumidity!==false);sv('units',w.unitsF?'F':'C');
  sv('relayUrl',w.webhookUrl);sv('weatherPoll',Math.round((w.pollSec||900)/60));
+ var a=c.accounts||{};ACCOUNTS.forEach(function(n){sc(showId(n),a[n]!=='off')});
  sc('claude5h',!u.hide5h);sv('claudeUrl',u.usageUrl);sv('claudePoll',u.pollSec||60);
  sv('codexUrl',x.usageUrl);sv('codexPoll',x.pollSec||60);
  sv('brightness',c.brightness);sc('autoBrightness',c.autoBrightness);sc('backlightInverted',c.backlightInverted);sv('rotation',c.rotation||0);
@@ -399,6 +425,7 @@ function collect(){
   display:{colorOrder:gv('colorOrder'),invert:gc('colorInvert'),rGain:+gv('rGain'),gGain:+gv('gGain'),bGain:+gv('bGain')},
   usage:{usageUrl:gv('claudeUrl').trim(),pollSec:numIn(gv('claudePoll'),60,10,3600),hide5h:!gc('claude5h')},
   codex:{usageUrl:gv('codexUrl').trim(),pollSec:numIn(gv('codexPoll'),60,10,3600)},
+  accounts:collectAccounts(),
   weather:{enabled:gc('weatherOn'),showHumidity:gc('humidity'),unitsF:gv('units')==='F',format24h:gv('timeFormat')!=='12',
    city:gv('city').trim(),webhookUrl:gv('relayUrl').trim(),pollSec:60*numIn(gv('weatherPoll'),15,5,360)},
   clock:{tz:z,tzPosix:z in TZMAP?TZMAP[z]:(k.tz===z&&k.tzPosix)||'UTC0',lat:parseFloat(gv('locLat'))||0,lon:parseFloat(gv('locLon'))||0,
@@ -452,7 +479,7 @@ function draw(){var ctx=$('preview').getContext('2d'),f=collect(),s=Object.assig
   s.wx=Object.assign({},s.wx,{temp:toUnit(s.wx.temp,a,b)});
   if(s.wx.next)s.wx.next=Object.assign({},s.wx.next,{temp:toUnit(s.wx.next.temp,a,b)})}
  ctx.setTransform(2,0,0,2,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,240,240);mdrawAll(ctx,s,f)}
-function meterText(d){if(!d||!d.fresh)return d&&d.error?'Helper error':'No data yet';
+function meterText(d){if(!d||!d.fresh)return d&&d.error?'Helper error':d&&d.valid?'No recent data':'Not connected';
  return (d.s>=0?'5-hour '+Math.round(d.s)+'%, ':'')+'weekly '+Math.round(d.w)+'%'}
 function planText(p){if(!p)return 'No data yet. Is the tray app running?';
  if(p[0]==='3')return 'Connected, but no calendar is available';
@@ -460,7 +487,9 @@ function planText(p){if(!p)return 'No data yet. Is the tray app running?';
 function kv(k,v){return '<div class="kv"><span>'+k+'</span><span>'+v+'</span></div>'}
 function showStatus(s){S=s;
  $('hi').textContent=s.mode==='ap'?'Setup mode':s.ip||'';$('ver').textContent=s.version||'';
- $('claudeState').textContent=meterText(s.claude);$('codexState').textContent=meterText(s.codex);$('planState').textContent=planText(s.plan);
+ $('claudeState').textContent=meterText(s.claude);$('codexState').textContent=meterText(s.codex);
+ $('otherState').textContent=meterText(s.other);$('otherName').textContent=s.otherName||'Other';
+ $('planState').textContent=planText(s.plan);
  var wx=s.wx||{},w=C.weather||{},k=C.clock||{};
  $('weatherState').textContent=w.enabled===false?'':!(k.lat||k.lon)?'Set your location to see the weather.':wx.error?'The last weather update failed. The clock will try again.':wx.valid?'':'Waiting for the first weather update.';
  $('sunNow').textContent=sunNowText(k,s)||(k.lat||k.lon?'':'Needs your location.');

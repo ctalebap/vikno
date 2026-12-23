@@ -15,3 +15,8 @@ void            codexForceRefresh();
 const CodexData& codexGet();
 bool            codexFresh(uint32_t withinMs);
 bool            codexApply(const String& body);       // pushed payload (POST /api/usage2)
+
+// The same contract plus an optional name "n" and colour "c" (RRGGBB).
+const OtherData& otherGet();
+bool            otherFresh();
+bool            otherApply(const String& body);       // pushed payload (POST /api/usage3)

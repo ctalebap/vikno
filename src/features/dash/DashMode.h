@@ -1,7 +1,7 @@
 // DashMode.h — the "Everything" screen (see Mode.h).
 //
 // One static face carrying the whole device: clock + weather header, then the
-// Claude and Codex meters stacked below. It owns no data of its own — it reads
+// meters of up to three AI accounts stacked below. It owns no data of its own — it reads
 // the same UsageClient / CodexClient / WeatherClient globals the dedicated
 // screens use, so whichever transport is feeding them also feeds this.
 #pragma once
@@ -22,6 +22,7 @@ class DashMode : public DisplayMode {
   int32_t lastMinute_ = -1;
   uint32_t lastDrawMs_ = 0;
   int lastIcon_ = -1;
+  int accounts_ = -1;
   bool needRender_ = true;
 };
 

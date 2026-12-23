@@ -65,7 +65,27 @@ static void testDashboardImport() {
   CHECK(restored.clock.lat == 0 && restored.clock.lon == 0, "explicit cleared location wins");
 }
 
+static void testAccounts() {
+  Settings s;
+  s.setDefaults();
+  CHECK(s.accounts.claude == ACCOUNT_AUTO && s.accounts.codex == ACCOUNT_AUTO &&
+        s.accounts.other == ACCOUNT_AUTO, "accounts wait for a first reading");
+  apply(s, R"({"accounts":{"claude":"on","codex":"off","other":"maybe"}})");
+  CHECK(s.accounts.claude == ACCOUNT_ON && s.accounts.codex == ACCOUNT_OFF, "choices apply");
+  CHECK(s.accounts.other == ACCOUNT_AUTO, "an unknown choice changes nothing");
+  apply(s, R"({"accounts":{"codex":"auto"},"brightness":40})");
+  CHECK(s.accounts.claude == ACCOUNT_ON && s.accounts.codex == ACCOUNT_AUTO, "a partial save keeps the rest");
+
+  JsonDocument stored;
+  settingsToJson(s, stored.to<JsonObject>(), true);
+  Settings restored;
+  restored.setDefaults();
+  settingsApplyJson(restored, stored.as<JsonObjectConst>());
+  CHECK(restored.accounts.claude == ACCOUNT_ON && restored.accounts.codex == ACCOUNT_AUTO, "accounts are stored");
+}
+
 int main() {
+  testAccounts();
   testAlwaysTheDashboard();
   testDashboardImport();
   printf("%d checks, %d failed\n", g_checks, g_failed);

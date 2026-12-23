@@ -149,6 +149,28 @@ void UsageSettings::fromJson(JsonObjectConst o) {
 }
 
 #if WITH_ACCOUNT_DASHBOARD
+static const char* accountShowName(AccountShow show) {
+  return show == ACCOUNT_ON ? "on" : show == ACCOUNT_OFF ? "off" : "auto";
+}
+
+static void readAccountShow(JsonVariantConst value, AccountShow& show) {
+  if (value == "on") show = ACCOUNT_ON;
+  else if (value == "off") show = ACCOUNT_OFF;
+  else if (value == "auto") show = ACCOUNT_AUTO;
+}
+
+void AccountSettings::toJson(JsonObject o) const {
+  o["claude"] = accountShowName(claude);
+  o["codex"] = accountShowName(codex);
+  o["other"] = accountShowName(other);
+}
+
+void AccountSettings::fromJson(JsonObjectConst o) {
+  readAccountShow(o["claude"], claude);
+  readAccountShow(o["codex"], codex);
+  readAccountShow(o["other"], other);
+}
+
 void WeatherSettings::setDefaults() {
   webhookUrl = city = "";
   pollSec = 900;
@@ -695,6 +717,7 @@ void Settings::setDefaults() {
 #if WITH_ACCOUNT_DASHBOARD
   codex.setDefaults();
   weather.setDefaults();
+  accounts.setDefaults();
   carouselCodex = carouselAll = false;
 #endif
   radar.setDefaults();
@@ -813,6 +836,7 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
   root["carouselAll"] = s.carouselAll;
   s.codex.toJson(root["codex"].to<JsonObject>());
   s.weather.toJson(root["weather"].to<JsonObject>());
+  s.accounts.toJson(root["accounts"].to<JsonObject>());
 #endif
   s.radar.toJson(root["radar"].to<JsonObject>());
   s.rain.toJson(root["rain"].to<JsonObject>());
@@ -928,6 +952,7 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   if (root["carouselCodex"].is<bool>()) s.carouselCodex = root["carouselCodex"];
   if (root["carouselAll"].is<bool>()) s.carouselAll = root["carouselAll"];
   if (root["codex"].is<JsonObjectConst>()) s.codex.fromJson(root["codex"].as<JsonObjectConst>());
+  if (root["accounts"].is<JsonObjectConst>()) s.accounts.fromJson(root["accounts"].as<JsonObjectConst>());
   if (root["weather"].is<JsonObjectConst>()) {
     JsonObjectConst weather = root["weather"].as<JsonObjectConst>();
     s.weather.fromJson(weather);

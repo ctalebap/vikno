@@ -48,6 +48,33 @@ assert.equal(draw('2'.repeat(120)+'-','2026-12-23 09:00').slot(9)[0].color,'#384
 for(const plan of ['','3'.repeat(180)+'-'])
  assert.ok(draw(plan,'2026-12-23 12:00').texts.some(t=>t.s==='Kyiv'));
 
+// ---- layouts for zero to three accounts ----
+function accounts(set,st){
+ const rects=[],texts=[],stack=[];let ox=0,oy=0;
+ const c={fillStyle:'',save(){stack.push([ox,oy])},restore(){[ox,oy]=stack.pop()},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){},
+  translate(x,y){ox+=x;oy+=y},scale(){},measureText(){return{width:1}},
+  fillText(s){texts.push({s:String(s),y:oy})},fillRect(x,y,w,h){rects.push({y:y+oy,w,h,color:this.fillStyle})}};
+ page.mdrawAll(c,{time:'2026-12-23 12:00',...st},{weather:{},accounts:set});
+ return {rows:texts.filter(t=>t.s==='5h'||t.s==='7d').map(t=>t.y),rules:rects.filter(r=>r.w===236).map(r=>r.y),
+  clock:texts.find(t=>t.s==='12:00').y,texts,rects};
+}
+const seen={valid:true,fresh:true,s:10,sr:60,w:20,wr:600};
+view=accounts({},{});
+assert.deepEqual([view.rows,view.rules,view.clock],[[],[],73],'no account: the header is centred');
+view=accounts({},{codex:seen});
+assert.deepEqual([view.rows,view.rules,view.clock],[[122,180],[100],3]);
+view=accounts({claude:'on',codex:'on'},{codex:seen});
+assert.deepEqual([view.rows,view.rules],[[106,140,175,209],[100,169]]);
+assert.ok(view.texts.some(t=>t.s==='wait'),'a known account keeps its place without data');
+view=accounts({},{claude:seen,codex:seen,other:seen,otherColor:'123456'});
+assert.deepEqual([view.rows,view.rules],[[106,127,152,173,198,219],[100,146,192]]);
+assert.ok(view.rects.every(r=>r.y+r.h<=240));
+assert.ok(view.rects.some(r=>r.color==='#123456'));
+assert.deepEqual(accounts({claude:'off'},{claude:seen,codex:seen}).rows,[122,180],'off hides an account that still sends');
+// The device draws the same positions.
+const dash=fs.readFileSync('src/features/dash/DashMode.cpp','utf8');
+assert.deepEqual(JSON.parse(/METERS\[\] = (.+);/.exec(dash)[1].replace(/{/g,'[').replace(/}/g,']')),JSON.parse(JSON.stringify(page.MLAYOUT)));
+
 // ---- the form, on a minimal fake page ----
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(new Set(ids).size,ids.length,'ids are unique');
@@ -76,7 +103,7 @@ function open(config,status,zone='Europe/Kiev'){
 const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(()=>setImmediate(r))));
 const config={hostname:'vikno',apSsid:'Setup',apPassSet:true,brightness:9,rotation:2,autoBrightness:false,backlightInverted:true,mode:'all',wifi:[{ssid:'net',passSet:true}],
  display:{colorOrder:'bgr',invert:true,rGain:90,gGain:100,bGain:110},usage:{usageUrl:'http://a/',pollSec:45,hide5h:true},codex:{usageUrl:'',pollSec:60,hide5h:false},
- weather:{enabled:true,webhookUrl:'',city:'Kyiv',pollSec:900,unitsF:false,showHumidity:false,format24h:true},
+ accounts:{claude:'on',codex:'auto',other:'off'},weather:{enabled:true,webhookUrl:'',city:'Kyiv',pollSec:900,unitsF:false,showHumidity:false,format24h:true},
  clock:{tz:'Europe/Kyiv',tzPosix:'EET-2EEST,M3.5.0/3,M10.5.0/4',lang:'en',nightEnabled:true,nightStart:'23:00',nightEnd:'06:30',nightLevel:3,lat:50.45,lon:30.52,sunEnabled:false,sunLow:4,sunRise:30,sunSet:40,sunOverlap:2},auth:{user:'me',passSet:false}};
 const status={mode:'sta',ip:'192.0.2.1',version:'<b>1</b>',ssid:'<i>net</i>',synced:true,time:'2026-12-23 12:00',uptime:60,heap:1,plan:'0'.repeat(180)+'-t',
  claude:{valid:true,fresh:true,s:13,w:35,sr:1,wr:1},codex:{valid:true,fresh:true,s:-1,w:51,sr:0,wr:1},wx:{valid:true,temp:5,hum:92,kind:2,isDay:true,next:{temp:0,kind:2}}};
@@ -100,6 +127,9 @@ const status={mode:'sta',ip:'192.0.2.1',version:'<b>1</b>',ssid:'<i>net</i>',syn
  assert.ok(p.els.savebar.classList.set.has('show'));
  await p.world.save();
  assert.equal(p.posts[0][0],'/api/config');assert.equal(p.posts[0][1].weather.unitsF,true);
+
+ p.els.showClaude.checked=false;p.els.showOther.checked=true;
+ assert.deepEqual({...p.world.collect().accounts},{claude:'off',codex:'auto',other:'auto'});
 
  // Picking a place fills the zone and a name that fits the screen.
  vm.runInContext("PLACES=[{name:'San Francisco',latitude:37.77,longitude:-122.42,timezone:'America/Los_Angeles'}]",p.world);

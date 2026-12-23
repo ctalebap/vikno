@@ -141,7 +141,7 @@ static bool guardRequest() {
 // is never sent over a plain-HTTP LAN. Two deliberate exceptions:
 //   - the captive-portal probes, which a phone fires before anyone can type a
 //     password and which only ever redirect,
-//   - /api/usage and /api/usage2, the LAN daemon push endpoints, which
+//   - /api/usage, /api/usage2 and /api/usage3, the LAN daemon push endpoints, which
 //     only write the numbers on the screen.
 //
 // On the ESP8266 the Digest check is ours (DigestAuth.h), not the library's: the
@@ -471,6 +471,9 @@ __attribute__((noinline)) static void statusDashboard(smalltv::PieceWriter<128>&
               usageFresh(S->usage.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
   statusMeter(out, PSTR(",\"codex\":{\"valid\":"), codexGet(),
               codexFresh(S->codex.pollSec * 2000UL + USAGE_STALE_GRACE_MS));
+  statusMeter(out, PSTR(",\"other\":{\"valid\":"), otherGet(), otherFresh());
+  member(out, PSTR(",\"otherName\":"), otherGet().name);
+  member(out, PSTR(",\"otherColor\":"), otherGet().color);
   const WeatherData& wx = weatherGet();
   member(out, PSTR(",\"wx\":{\"valid\":"), wx.valid);
   member(out, PSTR(",\"error\":"), wx.error);
@@ -949,6 +952,16 @@ static void handleSelfUpdate() {
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
+#if WITH_ACCOUNT_DASHBOARD
+// The first reading of an account keeps its place on the screen from now on.
+// Written to flash once per account, not per reading.
+static void accountSeen(AccountShow& show) {
+  if (show != ACCOUNT_AUTO) return;
+  show = ACCOUNT_ON;
+  saveSettings(*S);
+}
+#endif
+
 // Push endpoint: the daemon POSTs the usage payload here when the device can't
 // reach it (Wi-Fi client isolation). Body is the {s,sr,w,wr,st,ok} contract.
 static void handleUsagePush() {
@@ -956,6 +969,9 @@ static void handleUsagePush() {
   if (!server.hasArg("plain")) { server.send(400, "text/plain", "no body"); return; }
 #if WITH_USAGE
   bool ok = usageApply(server.arg("plain"));
+#if WITH_ACCOUNT_DASHBOARD
+  if (ok) accountSeen(S->accounts.claude);
+#endif
 #else
   bool ok = false;
 #endif
@@ -967,6 +983,14 @@ static void handleUsagePush() {
 static void handleCodexPush() {
   if (!guardRequest()) return;
   bool ok = server.hasArg("plain") && codexApply(server.arg("plain"));
+  if (ok) accountSeen(S->accounts.codex);
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+
+static void handleOtherPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && otherApply(server.arg("plain"));
+  if (ok) accountSeen(S->accounts.other);
   server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
 }
 
@@ -1199,6 +1223,7 @@ static const smalltv::Route<HTTPMethod> kRoutes[] PROGMEM = {
   {"/api/usage", HTTP_POST, handleUsagePush, nullptr},   // daemon pushes usage here
 #if WITH_ACCOUNT_DASHBOARD
   {"/api/usage2", HTTP_POST, handleCodexPush, nullptr},
+  {"/api/usage3", HTTP_POST, handleOtherPush, nullptr},
   {"/api/plan", HTTP_POST, handlePlanPush, nullptr},
 #endif
   {"/api/activity", HTTP_POST, handleActivity, nullptr}, // Claude Code hooks

@@ -218,5 +218,23 @@ class PushCase(unittest.TestCase):
         self.assertEqual(client.post.call_count, 3 + 6)
 
 
+class TrayCase(unittest.TestCase):
+    def test_icon_has_one_bar_for_each_account(self):
+        def rows(bars):
+            icon = metertray.make_icon(bars)
+            return sum(icon.getpixel((40, y)) == (0x56, 0x5F, 0x69, 255) for y in range(64))
+
+        claude, codex = ("#ef9b73", None), ("#45d5b3", None)
+        self.assertEqual([rows([]), rows([claude]), rows([claude, codex])], [0, 30, 60])
+
+    def test_tray_starts_without_accounts(self):
+        with (mock.patch.object(sys, "argv", ["metertray.py", "--clock", "clock.test"]),
+              mock.patch.object(metertray.codexmeter, "find_codex", return_value=None),
+              mock.patch.object(metertray, "Icon") as icon, mock.patch.object(metertray, "RotatingFileHandler"),
+              mock.patch.object(metertray.logging, "basicConfig")):
+            metertray.main()
+        icon.return_value.run.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
