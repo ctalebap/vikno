@@ -9,6 +9,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -28,6 +29,8 @@ PUSH_RETRIES = (1, 2, 4, 8, 16)  # Seconds; the next reading follows a minute la
 WINDOWS = (("5h", "s", "sr", 5 * 60), ("7d", "w", "wr", 7 * 24 * 60))
 BAR_MODES = (("5h", "Five-hour"), ("7d", "Weekly"), ("highest", "Higher usage"))
 PREFERENCES = Path.home() / ".smalltv-meters.json"
+TASK = "Vikno tray"  # Set up by install-tray.ps1, which also leaves the marker file.
+INSTALLED = (Path(__file__).resolve().parents[1] / "vikno-tray.txt").exists()
 
 
 def load_bar_mode():
@@ -45,6 +48,28 @@ def save_bar_mode(mode):
         temporary.replace(PREFERENCES)
     except OSError as exc:
         log.warning("Could not save the tray bar mode (%s)", type(exc).__name__)
+
+
+def start_with_windows(enable=None):
+    """Whether the installed app starts at sign-in, after changing it if asked.
+
+    None means that Windows did not say. Only the task's trigger changes, so
+    the app can still be started from the Start menu.
+    """
+    change = "" if enable is None else (
+        f"$t.Triggers[0].Enabled = ${str(enable).lower()}; $t = Set-ScheduledTask -InputObject $t; ")
+    script = (f"$ErrorActionPreference = 'Stop'; $t = Get-ScheduledTask -TaskName '{TASK}'; {change}"
+              f"(Get-ScheduledTask -TaskName '{TASK}').Triggers[0].Enabled")
+    try:
+        result = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                                capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        answer = {"True": True, "False": False}.get(result.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        answer = None
+    if answer is None or (enable is not None and answer != enable):
+        log.warning("Could not read or change the start with Windows")
+    return answer
 
 
 def find_clocks(seconds=6):
@@ -230,6 +255,16 @@ def main():
     update_lock = threading.Lock()
     workers = []
     bar_mode = load_bar_mode()
+    autostart = None
+
+    def sync_autostart(enable=None):
+        nonlocal autostart
+        autostart = start_with_windows(enable)
+        update_menu()
+
+    def toggle_autostart(_icon, _item):
+        # PowerShell takes a second or two; keep the menu responsive.
+        threading.Thread(target=sync_autostart, args=(not autostart,), daemon=True).start()
 
     def refresh_all(_icon, _item):
         planner.refresh.set()
@@ -262,6 +297,8 @@ def main():
         MenuItem("Edit calendars", lambda: open_feeds()),
         MenuItem("Refresh all", refresh_all, default=True),
         MenuItem("Open clock settings", lambda: webbrowser.open(base)),
+        MenuItem("Start with Windows", toggle_autostart, checked=lambda _: bool(autostart),
+                 enabled=lambda _: autostart is not None, visible=INSTALLED),
         MenuItem("Quit", quit_tray),
     )
     icon = Icon("smalltv-meters", make_icon([(meter.color, None) for meter in meters]), "SmallTV", menu)
@@ -282,6 +319,8 @@ def main():
         if stop.is_set():
             return
         tray.visible = True
+        if INSTALLED:
+            threading.Thread(target=sync_autostart, daemon=True).start()
         planning = threading.Thread(target=planner.run, args=(stop, update_menu), name="Day planner", daemon=True)
         planning.start()
         for meter in meters:

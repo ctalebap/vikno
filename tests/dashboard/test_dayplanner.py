@@ -294,6 +294,18 @@ class TrayCase(unittest.TestCase):
             metertray.main()
         icon.return_value.run.assert_called_once()
 
+    def test_start_with_windows_reports_what_windows_says(self):
+        with mock.patch.object(metertray.subprocess, "run") as run:
+            run.return_value.stdout = "False\n"
+            self.assertIs(metertray.start_with_windows(), False)
+            self.assertNotIn("Set-ScheduledTask", run.call_args.args[0][-1])
+            self.assertIs(metertray.start_with_windows(True), False)   # the change was refused
+            self.assertIn("Enabled = $true", run.call_args.args[0][-1])
+            run.return_value.stdout = ""
+            self.assertIsNone(metertray.start_with_windows(False))
+            run.side_effect = OSError
+            self.assertIsNone(metertray.start_with_windows())
+
 
 if __name__ == "__main__":
     unittest.main()

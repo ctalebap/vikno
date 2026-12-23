@@ -49,9 +49,13 @@ format**. Anyone with that link can read the calendar, so do not share it.
 Set a password for the clock's page only after the tray app has run once. With
 a password set, the app keeps using the last location it read.
 
+The app starts when you sign in. To change that, right-click its icon and
+untick **Start with Windows**. You can then open **Vikno** from the Start menu.
+
 ### Update or remove it
 
-Run `tools\install-tray.cmd` again from a newer download to update. To remove it:
+Run `tools\install-tray.cmd` again from a newer download to update.
+Your start-up choice stays. To remove it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Uninstall

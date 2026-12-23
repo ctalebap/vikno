@@ -29,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 trap { Write-Host "$($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 $taskName = 'Vikno tray'
 $marker = Join-Path $InstallDir 'vikno-tray.txt'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Vikno.lnk'
 $ours = Test-Path -LiteralPath $marker
 
 function Confirm-Choice([string]$Question) {
@@ -56,6 +57,7 @@ if ($Uninstall) {
     if (!$NoStart) {
         Stop-Tray
         Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+        Remove-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue
     }
     if ($ours) {
         Remove-Item -LiteralPath $InstallDir -Recurse -Force
@@ -166,8 +168,22 @@ $task = @{
     Settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 }
+# An update keeps "Start with Windows" switched off if it was.
+$existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+$startsWithWindows = !$existing -or $existing.Triggers[0].Enabled
+$task.Trigger.Enabled = $startsWithWindows
 Register-ScheduledTask @task -Force | Out-Null
 Start-ScheduledTask -TaskName $taskName
+
+# The Start menu entry runs the same task, so a second copy cannot start.
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+$link.TargetPath = Join-Path $env:SystemRoot 'System32\schtasks.exe'
+$link.Arguments = "/run /tn `"$taskName`""
+$link.WindowStyle = 7   # minimized
+$link.IconLocation = "$pythonw,0"
+$link.Description = 'Start the Vikno tray app'
+$link.Save()
 Write-Host ''
 Write-Host 'Done. The Vikno icon is in the notification area, next to the clock in the taskbar.'
 Write-Host 'To add your calendar, right-click it and choose Edit calendars.'
+if ($startsWithWindows) { Write-Host 'It starts when you sign in. To change that, use Start with Windows in the same menu.' }
