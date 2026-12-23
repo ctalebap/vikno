@@ -11,22 +11,27 @@
 
 DashMode g_dashMode;
 
-// One character per six minutes starting at 08:00, then icon and duration.
-static char plan[125];
+// One character per six minutes, then icon and duration.
+static constexpr unsigned LEGACY_SLOTS = 120;
+static constexpr unsigned PLAN_SLOTS = 180;
+static char plan[PLAN_SLOTS + 5];
+static unsigned planSlots;
 static uint32_t planAt;
 static bool planChanged;
 
 bool dashboardPlanApply(const String& body) {
-  if (body.length() < 121 || body.length() > 124) return false;
-  for (int i = 0; i < 120; ++i) {
+  unsigned slots = body.length() > PLAN_SLOTS ? PLAN_SLOTS : LEGACY_SLOTS;
+  if (body.length() < slots + 1 || body.length() > slots + 4) return false;
+  for (unsigned i = 0; i < slots; ++i) {
     if (body[i] < '0' || body[i] > '3') return false;
   }
-  if (!body[120] || !strchr("-wdrse", body[120])) return false;
-  for (unsigned i = 121; i < body.length(); ++i) {
+  if (!body[slots] || !strchr("-wdrse", body[slots])) return false;
+  for (unsigned i = slots + 1; i < body.length(); ++i) {
     if (!body[i] || !strchr("0123456789mh+", body[i])) return false;
   }
   planChanged = planChanged || body != dashboardPlan();
   body.toCharArray(plan, sizeof(plan));
+  planSlots = slots;
   planAt = millis();
   return true;
 }
@@ -158,23 +163,27 @@ static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDa
 
 static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
   const char* data = dashboardPlan();
-  g.fillRect(2, 78, 120, 20, C_BLACK);
+  g.fillRect(2, 78, PLAN_SLOTS, 20, C_BLACK);
   if (!*data || data[0] == '3') {
     text(g, 2, 81, 2, MUTED, city.c_str(), 10);
   } else {
-    for (int i = 0; i < 120; ++i) {
+    for (unsigned i = 0; i < planSlots; ++i) {
       bool tentative = data[i] == '1';
       uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
       g.drawFastVLine(2 + i, 82, 10, color);
       if (tentative) g.drawFastVLine(2 + i, 84, 6, i % 4 < 2 ? 0xF590 : 0x89E4);
     }
-    for (int x : {2, 42, 82, 121}) g.drawFastVLine(x, 93, 3, MUTED);
-    if (minute >= 480 && minute < 1200)
-      g.fillRect(2 + min(118, (minute - 480) / 6), 79, 2, 16, C_WHITE);
+    int width = planSlots;
+    int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
+    for (int x = 0; x <= width; x += tickInterval)
+      g.drawFastVLine(2 + min(x, width - 1), 93, 3, MUTED);
+    int firstMinute = planSlots == PLAN_SLOTS ? 6 * 60 : 8 * 60;
+    if (minute >= firstMinute && minute < firstMinute + width * 6)
+      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), 79, 2, 16, C_WHITE);
   }
   g.fillRect(182, 73, 58, 24, C_BLACK);
-  if (!*data || data[120] == '-') return;
-  char icon = data[120];
+  if (!*data || data[planSlots] == '-') return;
+  char icon = data[planSlots];
   uint16_t color = 0x74FF;
   if (icon == 'w') {
     color = 0x8F35;
@@ -208,7 +217,7 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     g.drawLine(191, 92, 188, 94, color);
     g.drawLine(188, 94, 186, 92, color);
   }
-  text(g, 204, 77, 2, color, data + 121, 3);
+  text(g, 204, 77, 2, color, data + planSlots + 1, 3);
 }
 
 static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool haveTime,
@@ -243,10 +252,9 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
       snprintf(humidity, sizeof(humidity), "%d%%", wx.humidity);
   }
   if (showNext) snprintf(nextTemp, sizeof(nextTemp), "%d%c", (int)lroundf(wx.nextTemp), unit);
-  text(g, 132, 2, 2, MUTED, showWeather ? "NOW" : "", 3);
+  text(g, 132, 2, 2, MUTED, humidity, 4);
   text(g, 180, 2, 2, MUTED, showNext ? (wx.isDay ? "NIGHT" : "DAY") : "", 5);
   text(g, 132, 47, 2, C_WHITE, temp, 4, 3);
-  text(g, 132, 73, 2, C_WHITE, humidity, 4, 3);
   text(g, 192, 47, 2, C_WHITE, nextTemp, 4, 3);
   if (redrawIcon) {
     g.fillRect(132, 18, 108, 28, C_BLACK);
