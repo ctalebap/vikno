@@ -78,7 +78,7 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 
 - **No clock found:** connect the computer and the clock to the same network, or
   pass the address: `tools\install-tray.cmd -Clock 192.0.2.10`.
-- **No readings:** look in `%USERPROFILE%\.smalltv-meters.log`.
+- **No readings:** look in `%USERPROFILE%\.vikno\meters.log`.
 - **No Antigravity readings:** run `agy usage` in a terminal. It must be version
   1.5.22 or newer and signed in; `agy login` signs in. Then choose **Refresh all**.
   After a failure the app waits longer each time, up to six hours.
