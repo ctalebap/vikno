@@ -17,6 +17,8 @@ import httpx
 
 CREDENTIALS = Path.home() / ".claude" / ".credentials.json"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+ASK_INTERVAL = 180      # seconds; asked every minute, Anthropic refuses every second request (429)
+KEEP = 900              # seconds to go on showing the last usage while it refuses
 EXPIRY_MARGIN = 300     # seconds; renew this long before the sign-in expires
 RENEW_INTERVAL = 900    # seconds; each renewal sends Claude Code one short prompt
 
@@ -48,6 +50,9 @@ def build_payload(usage, now):
 class ClaudeUsage:
     def __init__(self):
         self.renewed_at = None
+        self.next_ask = float("-inf")
+        self.usage = None
+        self.usage_at = 0
 
     def renew(self):
         """Let Claude Code renew its own sign-in, then return the new token."""
@@ -64,15 +69,26 @@ class ClaudeUsage:
         return token
 
     def read(self):
-        """One reading for the clock. Raises when there is none."""
+        """One reading for the clock, which needs one every minute. Raises when there is none."""
+        now = time.monotonic()
+        if now >= self.next_ask:
+            response = self.ask()
+            refused = response.status_code == 429
+            if not refused:
+                self.usage, self.usage_at = response.raise_for_status().json(), now
+            elif self.usage is None or now - self.usage_at > KEEP:
+                response.raise_for_status()
+            self.next_ask = now + ASK_INTERVAL
+        return build_payload(self.usage, time.time())
+
+    def ask(self):
         token, expired = read_token()
         if expired:
             token = self.renew()
         response = self.request(token)
         if response.status_code == 401:
             response = self.request(self.renew())
-        response.raise_for_status()
-        return build_payload(response.json(), time.time())
+        return response
 
     @staticmethod
     def request(token):
