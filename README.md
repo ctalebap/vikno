@@ -32,6 +32,9 @@ Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour 
 
 ## Codex and dashboard port
 
+For the maintained branch, local deployment details, and design history, see
+the [SmallTV dashboard handoff](docs/dashboard-handoff.md).
+
 The Codex transport and the dashboard started in the [SmallTV-ultra-mod fork](https://github.com/msdxlab/SmallTV-ultra-mod).
 
 Select **Dashboard** in **Display** for the minute clock, current weather,
