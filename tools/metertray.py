@@ -30,7 +30,10 @@ WINDOWS = (("5h", "s", "sr", 5 * 60), ("7d", "w", "wr", 7 * 24 * 60))
 BAR_MODES = (("5h", "Five-hour"), ("7d", "Weekly"), ("highest", "Higher usage"))
 PREFERENCES = Path.home() / ".smalltv-meters.json"
 TASK = "Vikno tray"  # Set up by install-tray.ps1, which also leaves the marker file.
-INSTALLED = (Path(__file__).resolve().parents[1] / "vikno-tray.txt").exists()
+INSTALL_DIR = Path(__file__).resolve().parents[1]
+INSTALLED = (INSTALL_DIR / "vikno-tray.txt").exists()
+# Beside app, which every update replaces. A source checkout stays clean.
+LOG_FILE = INSTALL_DIR / "meters.log" if INSTALLED else Path.home() / ".smalltv-meters.log"
 
 
 def load_bar_mode():
@@ -326,7 +329,7 @@ def main():
             worker.start()
             workers.append(worker)
 
-    handler = RotatingFileHandler(Path.home() / ".smalltv-meters.log", maxBytes=200_000, backupCount=1)
+    handler = RotatingFileHandler(LOG_FILE, maxBytes=200_000, backupCount=1)
     handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
     logging.basicConfig(handlers=[handler], level=logging.WARNING)
     log.setLevel(logging.INFO)
