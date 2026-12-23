@@ -61,8 +61,8 @@ void clockReapply(const Settings& s) {
   // before its first download.
   const bool calendarInUse = WITH_CALENDAR &&
       (s.mode == MODE_CALENDAR || (s.mode == MODE_CAROUSEL && s.carouselCalendar));
-  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) &&
-      !themeOnScreen && !dashboard && !calendarInUse)
+  if (!s.clock.nightEnabled && !s.clock.sunEnabled && !wgNeedsClock(s) && !themeOnScreen && !calendarInUse &&
+      !dashboard)
     return;
   if (!s_ntpStarted || s.clock.tzPosix != s_armedTz) clockBegin(s);
 }
