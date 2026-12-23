@@ -1,6 +1,7 @@
 #include "ThemeWeb.h"
 #if WITH_THEME
 #include "ThemeMode.h"
+#include "ThemeText.h"
 #include "ThemeCatalog.h"
 #include "Clock.h"
 #include "UploadLatch.h"
@@ -172,7 +173,7 @@ void receiveUpload() {
   if (up.status == UPLOAD_FILE_START) {
     ++uploadParts;
     if (uploadParts > 1) {
-      uploadError = "Upload exactly one package";
+      uploadError = F("Upload exactly one package");
       upload.close();
       return;
     }
@@ -182,11 +183,11 @@ void receiveUpload() {
     uploadLatch.start(allowed() && (!settings->auth.pass.length() || loginOk()));
     if (!uploadLatch.allows()) return;
     if (!up.filename.endsWith(".stheme")) {
-      uploadError = "Expected a .stheme file";
+      uploadError = F("Expected a .stheme file");
       return;
     }
     if (installedCount() >= MaxThemes) {
-      uploadError = "Remove a theme first (limit 16)";
+      uploadError = F("Remove a theme first (limit 16)");
       return;
     }
     // Receiving a package needs the receive buffers and the staging file at
@@ -211,21 +212,21 @@ void receiveUpload() {
     if (reserve < 16384) reserve = 16384;
     size_t free = freeBytes();
     if (free <= reserve) {
-      uploadError = "Not enough storage; remove a theme first";
+      uploadError = F("Not enough storage; remove a theme first");
       return;
     }
     uploadBudget = std::min<size_t>(smalltv::MaxPackage, free - reserve);
     upload = LittleFS.open(staging, "w");
-    if (!upload) uploadError = "Cannot create staging file";
+    if (!upload) uploadError = F("Cannot create staging file");
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (!uploadLatch.allows() || uploadError.length()) return;
     if (!upload || up.currentSize > uploadBudget - uploaded) {
-      uploadError = "Package exceeds available storage or 3 MiB";
+      uploadError = F("Package exceeds available storage or 3 MiB");
       upload.close();
       return;
     }
     if (upload.write(up.buf, up.currentSize) != up.currentSize) {
-      uploadError = "Not enough storage";
+      uploadError = F("Not enough storage");
       upload.close();
       return;
     }
@@ -233,10 +234,10 @@ void receiveUpload() {
   } else if (up.status == UPLOAD_FILE_END) {
     upload.close();
     uploadEnded = uploadLatch.allows() && !uploadError.length() && uploaded == up.totalSize;
-    if (!uploadEnded && !uploadError.length()) uploadError = "Incomplete upload";
+    if (!uploadEnded && !uploadError.length()) uploadError = F("Incomplete upload");
   } else if (up.status == UPLOAD_FILE_ABORTED) {
     resetUpload();
-    uploadError = "Upload aborted";
+    uploadError = F("Upload aborted");
   }
 }
 // Whether the heap holds a check of a package (ThemeMode::ValidateFreeHeap and
@@ -256,7 +257,7 @@ __attribute__((noinline)) bool validateStaged(smalltv::InstalledTheme& entry, st
   smalltv::ThemeSummary theme;
   ThemeFile file;
   if (!file.open(staging)) {
-    error = "Cannot read uploaded package";
+    smalltv::assignFlash(error, PSTR("Cannot read uploaded package"));
     return false;
   }
   smalltv::Package package(file);
@@ -283,7 +284,7 @@ void finishUpload() {
   }
   upload.close();
   if (!latched || !uploadEnded || uploadError.length()) {
-    reply(400, uploadError.length() ? uploadError : String("No complete package uploaded"));
+    reply(400, uploadError.length() ? uploadError : String(F("No complete package uploaded")));
     resetUpload();
     return;
   }
@@ -314,14 +315,14 @@ void finishUpload() {
   }
   String target = "/themes/" + String(entry.id.c_str()) + ".stheme";
   if (LittleFS.exists(target)) {
-    reply(409, "Theme ID already installed; remove it or use a new ID");
+    reply(409, F("Theme ID already installed; remove it or use a new ID"));
     resetUpload();
     return;
   }
   // Rename, not copy: the staging file becomes the installed one atomically,
   // so a partially-installed package is never visible to listThemes().
   if (!LittleFS.rename(staging, target)) {
-    reply(500, "Cannot publish package");
+    reply(500, F("Cannot publish package"));
     resetUpload();
     return;
   }
@@ -340,17 +341,17 @@ void finishUpload() {
 // 512 bytes, the others' up to 128.
 bool requestId(String& id, int* allow = nullptr, String* hosts = nullptr) {
   if (!server->hasArg("plain") || server->arg("plain").length() > (allow ? 512u : 128u)) {
-    reply(400, "Expected JSON with id");
+    reply(400, F("Expected JSON with id"));
     return false;
   }
   JsonDocument doc;
   if (deserializeJson(doc, server->arg("plain")) || !doc["id"].is<const char*>()) {
-    reply(400, "Expected JSON with id");
+    reply(400, F("Expected JSON with id"));
     return false;
   }
   id = doc["id"].as<String>();
   if (!smalltv::validId(id.c_str()) || id.length() != strlen(id.c_str())) {
-    reply(400, "Invalid theme ID");
+    reply(400, F("Invalid theme ID"));
     return false;
   }
   if (allow) {   // the location route also wants a boolean `allow`
@@ -402,20 +403,36 @@ __attribute__((noinline)) uint32_t fillFromIndex(Listing& list, bool& rewrite) {
   }
   return listed;
 }
+// Opens the file of an installed package. A function of its own: the strings that put the path together are then not in
+// the frame of inspectInto(), which is on the loop stack for as long as the package is read.
+__attribute__((noinline)) void openInstalled(ThemeFile& file, const char* id) { file.open("/themes/" + String(id) + ".stheme"); }
 // Fills a listed package from the package itself, the way a selection
-// checks it. True when it is valid.
+// checks it (inspectListed()). True when it is valid. Only the file is in
+// this frame: the rest of the check is in inspectListed()'s, and its
+// answer goes straight into the listed package.
 __attribute__((noinline)) bool inspectInto(smalltv::ListedTheme& t) {
-  String id = t.id();
-  smalltv::InstalledTheme info;
-  {
-    ThemeFile file;
-    file.open("/themes/" + id + ".stheme");
-    info = smalltv::inspectInstalledTheme(file, id.c_str());
+  ThemeFile file;
+  openInstalled(file, t.id());
+  return smalltv::inspectListed(file, t);
+}
+// The packages on the device, from the directory alone: each one's id and size; the other fields as a package that
+// does not load has them, until something better is known. A function of its own, so that the directory walk (two
+// files and three strings) is not in the frame of listThemes(), under the check of every package.
+__attribute__((noinline)) void listPackages(Listing& list) {
+  File dir = LittleFS.open("/themes", "r");
+  for (File entry = dir.openNextFile(); entry && list.size() < MaxThemes; entry = dir.openNextFile()) {
+    String name = entry.name();
+    if (entry.isDirectory() || !name.endsWith(".stheme")) continue;
+    int slash = name.lastIndexOf('/');
+    if (slash >= 0) name = name.substring(slash + 1);
+    String id = name.substring(0, name.length() - 7);
+    if (!smalltv::validId(id.c_str())) continue;
+    smalltv::ListedTheme& t = list.emplace_back();
+    t.set(id.c_str(), id.c_str(), "", "", "");
+    t.bytes = entry.size();
+    yield();
   }
-  t.set(id.c_str(), info.name.c_str(), info.author.c_str(), info.version.c_str(), info.error.c_str());
-  t.setHosts(info.hosts.c_str());
-  t.valid = info.valid;
-  return info.valid;
+  dir.close();
 }
 // The index from a listing: one line per valid package.
 __attribute__((noinline)) void writeIndex(const Listing& list) {
@@ -495,7 +512,7 @@ __attribute__((noinline)) void sendList(const Listing& list, const String& error
 // GET /api/themes: every installed package's metadata and validity, without
 // requiring any of them to be the currently active theme. A package with a
 // matching line in the index (written at install, see ThemeIndexReader) is
-// listed from it; any other one goes through inspectInstalledTheme(), the
+// listed from it; any other one goes through inspectListed(), which asks the
 // same validator a selection would use, so an invalid or corrupt package
 // still gets listed (with its error), just not selectable. When that finds a
 // valid package, or the index has a line that matches no package, the index
@@ -507,23 +524,8 @@ void listThemes() {
   const size_t storage = freeBytes();
   Listing list;
   list.reserve(MaxThemes);
-  // First each package's id and size, from the directory alone; the other
-  // fields as inspectInstalledTheme() gives them for a package that does not
-  // load, until something better is known.
-  File dir = LittleFS.open("/themes", "r");
-  for (File entry = dir.openNextFile(); entry && list.size() < MaxThemes; entry = dir.openNextFile()) {
-    String name = entry.name();
-    if (entry.isDirectory() || !name.endsWith(".stheme")) continue;
-    int slash = name.lastIndexOf('/');
-    if (slash >= 0) name = name.substring(slash + 1);
-    String id = name.substring(0, name.length() - 7);
-    if (!smalltv::validId(id.c_str())) continue;
-    smalltv::ListedTheme& t = list.emplace_back();
-    t.set(id.c_str(), id.c_str(), "", "", "");
-    t.bytes = entry.size();
-    yield();
-  }
-  dir.close();
+  // First each package's id and size, from the directory alone.
+  listPackages(list);
   // Then the index; any package it does not cover is inspected. Inspecting
   // a package parses it; before the first one that needs it, free the
   // running theme (issue #30, UP26). Its error is already copied above.
@@ -572,7 +574,7 @@ void selectTheme() {
     ThemeFile file;
     std::string error;
     if (!file.open("/themes/" + id + ".stheme")) {
-      reply(404, "Theme not installed");
+      reply(404, F("Theme not installed"));
       return;
     }
     // Below the floor the package is not read: nothing is changed, as for the
@@ -645,7 +647,9 @@ void setLocationConsent() {
   if (!requestId(id, &allow, &shown)) return;
   if (!allow) {
     g_themeMode.locationConsent().set(id.c_str(), false);
-    if (!updateIndex("", nullptr, id.c_str(), false)) {   // no line is dropped; this one is written without the switch
+    // The copy keeps every usable line, and this one is written without the switch. A line without `loc`
+    // (from 3.19.0 or older) is not usable, so it is dropped here; the next list writes it again.
+    if (!updateIndex("", nullptr, id.c_str(), false)) {
       reply(500, F("The switch is off, but it could not be saved"));
       return;
     }
@@ -654,7 +658,7 @@ void setLocationConsent() {
   }
   const String path = "/themes/" + id + ".stheme";
   if (!LittleFS.exists(path)) {
-    reply(404, "Theme not installed");
+    reply(404, F("Theme not installed"));
     return;
   }
   g_themeMode.release(UINT32_MAX);
@@ -676,7 +680,7 @@ void setLocationConsent() {
       reply(503, F("Not enough memory to check this theme; nothing was changed. Try again."));
       return;
     case smalltv::GrantVerdict::Invalid:
-      reply(400, "Invalid installed theme");
+      reply(400, F("Invalid installed theme"));
       return;
     case smalltv::GrantVerdict::NoLocation:
       reply(400, F("This theme does not use the device location"));
@@ -704,7 +708,7 @@ void deleteTheme() {
   if (!requestId(id)) return;
   String path = "/themes/" + id + ".stheme";
   if (!LittleFS.exists(path)) {
-    reply(404, "Theme not found");
+    reply(404, F("Theme not found"));
     return;
   }
   bool onScreen = settings->mode == MODE_THEME || (settings->mode == MODE_CAROUSEL && settings->carouselTheme);
@@ -721,11 +725,11 @@ void deleteTheme() {
     }
     const smalltv::DeleteVerdict verdict = smalltv::deleteVerdict(running, file, id.c_str());
     if (verdict == smalltv::DeleteVerdict::Keep) {
-      reply(409, "Switch away from theme mode or untick it in the carousel before removing this theme");
+      reply(409, F("Switch away from theme mode or untick it in the carousel before removing this theme"));
       return;
     }
     if (verdict == smalltv::DeleteVerdict::CouldNotCheck) {
-      reply(503, "Not enough memory to check this theme; nothing was removed. Try again.");
+      reply(503, F("Not enough memory to check this theme; nothing was removed. Try again."));
       return;
     }
   }
@@ -733,13 +737,13 @@ void deleteTheme() {
     settings->themeId = "";
     if (!saveSettings(*settings)) {
       settings->themeId = id;
-      reply(500, "Could not clear saved selection");
+      reply(500, F("Could not clear saved selection"));
       return;
     }
     appInvalidate();
   }
   if (!LittleFS.remove(path)) {
-    reply(404, "Theme not found or could not be removed");
+    reply(404, F("Theme not found or could not be removed"));
     return;
   }
   g_themeMode.forgetRefusal(id.c_str());

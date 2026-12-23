@@ -4,13 +4,18 @@
 #include "DigestAuth.h"
 #include "UploadLatch.h"
 #include "UpdateBuffer.h"
+#include "RouteTable.h"
 #if defined(SMALLTV_FAMILY_ESP8266)
 #include <MD5Builder.h>
 #include <bearssl/bearssl_hash.h>   // br_sha256_*: BearSSL's hash, already linked for TLS
 #endif
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#if DASHBOARD_ONLY
+#include "vikno_html.h"
+#else
 #include "webui.h"
+#endif
 #include "StatusJson.h"
 #include "TlsGate.h"
 #include "Net.h"
@@ -19,8 +24,17 @@
 #include "BuildInfo.h"
 #include "StockClient.h"
 #include "UsageClient.h"
+#if WITH_ACCOUNT_DASHBOARD
+#include "CodexClient.h"
+#include "features/dash/DashMode.h"
+#include "WeatherClient.h"
+extern const char* appScreenId();
+#endif
 #if WITH_RADAR
 #include "RadarClient.h"
+#endif
+#if WITH_CALENDAR
+#include "CalClient.h"
 #endif
 #if WITH_RAIN
 #include "RainClient.h"
@@ -127,8 +141,8 @@ static bool guardRequest() {
 // is never sent over a plain-HTTP LAN. Two deliberate exceptions:
 //   - the captive-portal probes, which a phone fires before anyone can type a
 //     password and which only ever redirect,
-//   - /api/usage, the daemon's push endpoint, which has no way to carry
-//     credentials and only writes the numbers on the screen.
+//   - /api/usage, /api/usage2 and /api/usage3, the LAN daemon push endpoints, which
+//     only write the numbers on the screen.
 //
 // On the ESP8266 the Digest check is ours (DigestAuth.h), not the library's: the
 // library keeps ONE nonce for the whole server and replaces it on every 401, so a
@@ -268,6 +282,19 @@ static bool loginOk() { return loginValid(nullptr); }
 static bool uploadInProgress() { return server.uploadInProgress(); }
 
 // ---------------------------------------------------------------------------
+// The web server's own send() drops the rest of a body once 1 s passes without
+// progress: the source stream's default timeout, not HTTP_MAX_SEND_WAIT. One
+// resend on weak Wi-Fi takes longer, and cut the page and the settings short.
+static void sendBody(int code, const char* type, const char* body, size_t len) {
+#if defined(SMALLTV_ESP8266)
+  StreamConstPtr source(body, len);   // body may be in flash
+  source.setTimeout(HTTP_MAX_SEND_WAIT);
+  server.send(code, type, &source, len);
+#else
+  server.send_P(code, type, body, len);
+#endif
+}
+
 static void sendJson(JsonDocument& doc, int code = 200) {
   // On a low heap the document can drop members, or the String can stop
   // growing part way. Either would reach the page as a 200 with incomplete
@@ -279,14 +306,18 @@ static void sendJson(JsonDocument& doc, int code = 200) {
     server.send(503, "application/json", "{\"error\":\"not enough memory to send this, try again\"}");
     return;
   }
-  server.send(code, "application/json", out);
+  sendBody(code, "application/json", out.c_str(), out.length());
 }
 
 static void handleRoot() {
   if (!requireAuth()) return;
   server.sendHeader("Cache-Control", "no-cache");
   server.sendHeader("Content-Encoding", "gzip");   // WEBUI_HTML_GZ is gzip'd (webui.h is generated)
-  server.send_P(200, "text/html", (PGM_P)WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
+#if DASHBOARD_ONLY
+  sendBody(200, "text/html", (const char*)VIKNO_HTML_GZ, VIKNO_HTML_GZ_LEN);
+#else
+  sendBody(200, "text/html", (const char*)WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
+#endif
 }
 
 static void handleGetConfig() {
@@ -301,8 +332,13 @@ static void handleGetConfig() {
   JsonObject feat = root["features"].to<JsonObject>();
   feat["ticker"] = (bool)WITH_TICKER;
   feat["usage"]  = (bool)WITH_USAGE;
+  feat["codex"]  = (bool)WITH_ACCOUNT_DASHBOARD;
+  feat["dashboard"] = (bool)WITH_ACCOUNT_DASHBOARD;
+  feat["widePlan"]  = (bool)WITH_ACCOUNT_DASHBOARD;
+  feat["tomorrowPlan"] = (bool)WITH_ACCOUNT_DASHBOARD;
   feat["radar"]  = (bool)WITH_RADAR;
   feat["rain"]   = (bool)WITH_RAIN;
+  feat["calendar"] = (bool)WITH_CALENDAR;
   feat["ha"]     = (bool)WITH_HA;
   feat["theme"]  = (bool)WITH_THEME;
   // WireGuard is a per-chip decision rather than a per-feature one: it is
@@ -410,6 +446,51 @@ __attribute__((noinline)) static void statusReadings(smalltv::PieceWriter<128>& 
   themeUploadReading(heap, blk);
   smalltv::writeStatusUpload(out, heap, blk);
 #endif
+}
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+template <class Data>
+static void statusMeter(smalltv::PieceWriter<128>& out, const char* key,
+                        const Data& d, bool fresh) {
+  using smalltv::statusout::member;
+  member(out, key, d.valid);
+  member(out, PSTR(",\"fresh\":"), fresh);
+  member(out, PSTR(",\"error\":"), d.error);
+  member(out, PSTR(",\"s\":"), d.sessionPct);
+  member(out, PSTR(",\"sr\":"), d.sessionResetMin);
+  member(out, PSTR(",\"w\":"), d.weeklyPct);
+  member(out, PSTR(",\"wr\":"), d.weeklyResetMin);
+  smalltv::jsonout::raw(out, PSTR("}"));
+}
+
+__attribute__((noinline)) static void statusDashboard(smalltv::PieceWriter<128>& out) {
+  using smalltv::statusout::member;
+  member(out, PSTR(",\"screen\":"), appScreenId());
+  member(out, PSTR(",\"plan\":"), dashboardPlan());
+  statusMeter(out, PSTR(",\"claude\":{\"valid\":"), usageGet(),
+              usageFresh(meterFreshMs(S->usage.usageUrl, S->usage.pollSec)));
+  statusMeter(out, PSTR(",\"codex\":{\"valid\":"), codexGet(),
+              codexFresh(meterFreshMs(S->codex.usageUrl, S->codex.pollSec)));
+  statusMeter(out, PSTR(",\"other\":{\"valid\":"), otherGet(), otherFresh());
+  member(out, PSTR(",\"otherName\":"), otherGet().name);
+  member(out, PSTR(",\"otherColor\":"), otherGet().color);
+  const WeatherData& wx = weatherGet();
+  member(out, PSTR(",\"wx\":{\"valid\":"), wx.valid);
+  member(out, PSTR(",\"error\":"), wx.error);
+  member(out, PSTR(",\"stage\":"), weatherLastStage());
+  member(out, PSTR(",\"code\":"), weatherLastCode());
+  if (wx.valid) {
+    member(out, PSTR(",\"temp\":"), wx.tempNow);
+    member(out, PSTR(",\"hum\":"), wx.humidity);
+    member(out, PSTR(",\"kind\":"), wx.kind);
+    member(out, PSTR(",\"isDay\":"), wx.isDay);
+    if (wx.nextValid) {
+      member(out, PSTR(",\"next\":{\"temp\":"), wx.nextTemp);
+      member(out, PSTR(",\"kind\":"), wx.nextKind);
+      smalltv::jsonout::raw(out, PSTR("}"));
+    }
+  }
+  smalltv::jsonout::raw(out, PSTR("}"));
 }
 #endif
 static void handleStatus() {
@@ -537,6 +618,29 @@ static void handleStatus() {
     if (rainWindNow(*S, dir, kmh)) { rn.windDir = dir; rn.windKmh = (uint16_t)lroundf(kmh); }
   }
   smalltv::writeStatusRain(out, rn);
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+  statusDashboard(out);
+#endif
+#if WITH_CALENDAR
+  {
+    smalltv::StatusCalendar cs;
+    const CalState& c = calState();
+    char calStage[48];
+    strncpy_P(calStage, calStageName(c.stage), sizeof calStage - 1);
+    calStage[sizeof calStage - 1] = 0;
+    cs.stage = calStage;
+    cs.error = c.error;
+    calEvents(cs.shown);
+    cs.http = c.http;
+    cs.bytes = c.bytes;
+    cs.fetchMs = c.fetchMs;
+    cs.events = c.events;
+    cs.unsupported = c.unsupported;
+    if (c.lastTryMs) { cs.hasTried = true; cs.triedAgo = (millis() - c.lastTryMs) / 1000; }
+    if (c.lastOkMs)  { cs.hasOk = true;    cs.okAgo    = (millis() - c.lastOkMs) / 1000; }
+    smalltv::writeStatusCalendar(out, cs);
+  }
 #endif
   smalltv::writeStatusEnd(out);
   // A piece the client did not take ended the reply and gave the connection
@@ -729,8 +833,22 @@ static void handleFactory() {
 
 // Full settings backup: stream the persisted config.json verbatim. It includes
 // the WiFi passwords — same trust domain as typing them into this page.
+// With a web password set, only a logged-in browser gets here, and the export
+// is the saved config.json with every secret in it. Without one anyone on the
+// network could read it (#257), so the reply is the settings as
+// /api/config gives them: no WiFi, AP or broker password, no WireGuard key,
+// no calendar address. Importing such a file keeps the device's own secrets
+// (a blank or missing secret keeps the stored one, Settings.cpp).
 static void handleExport() {
   if (!requireAuth()) return;
+  if (!S->auth.pass.length()) {
+    appRelease();   // as in handleGetConfig(): the whole settings need ~4 KB
+    JsonDocument doc;
+    settingsToJson(*S, doc.to<JsonObject>(), /*includeSecrets=*/false);
+    server.sendHeader("Content-Disposition", "attachment; filename=smalltv-config.json");
+    sendJson(doc);
+    return;
+  }
   File f = LittleFS.open("/config.json", "r");
   if (!f) { server.send(404, "text/plain", "no config saved yet"); return; }
   server.sendHeader("Content-Disposition", "attachment; filename=smalltv-config.json");
@@ -748,6 +866,12 @@ static void handleImport() {
     sendParseError(err);
     return;
   }
+#if DASHBOARD_ONLY
+  if (!doc["hostname"].is<const char*>()) {   // in every backup
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"this is not a settings backup\"}");
+    return;
+  }
+#endif
   if (!applyAndSaveSettings(*S,
         [&](Settings& settings) { settingsApplyJson(settings, doc.as<JsonObjectConst>()); doc.clear(); },
         [](const Settings& settings) { return saveSettings(settings); })) {
@@ -765,6 +889,14 @@ static void handleRefresh() {
 #endif
 #if WITH_RAIN
   rainForceRefresh();
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+  usageForceRefresh();
+  codexForceRefresh();
+  weatherForceRefresh();
+#endif
+#if WITH_CALENDAR
+  calForceRefresh();
 #endif
   server.send(200, "application/json", "{\"ok\":true}");
 }
@@ -826,6 +958,16 @@ static void handleSelfUpdate() {
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
+#if WITH_ACCOUNT_DASHBOARD
+// The first reading of an account keeps its place on the screen from now on.
+// Written to flash once per account, not per reading.
+static void accountSeen(AccountShow& show) {
+  if (show != ACCOUNT_AUTO) return;
+  show = ACCOUNT_ON;
+  saveSettings(*S);
+}
+#endif
+
 // Push endpoint: the daemon POSTs the usage payload here when the device can't
 // reach it (Wi-Fi client isolation). Body is the {s,sr,w,wr,st,ok} contract.
 static void handleUsagePush() {
@@ -833,12 +975,37 @@ static void handleUsagePush() {
   if (!server.hasArg("plain")) { server.send(400, "text/plain", "no body"); return; }
 #if WITH_USAGE
   bool ok = usageApply(server.arg("plain"));
+#if WITH_ACCOUNT_DASHBOARD
+  if (ok) accountSeen(S->accounts.claude);
+#endif
 #else
   bool ok = false;
 #endif
   server.send(ok ? 200 : 400, "application/json",
               ok ? "{\"ok\":true}" : "{\"ok\":false}");
 }
+
+#if WITH_ACCOUNT_DASHBOARD
+static void handleCodexPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && codexApply(server.arg("plain"));
+  if (ok) accountSeen(S->accounts.codex);
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+
+static void handleOtherPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && otherApply(server.arg("plain"));
+  if (ok) accountSeen(S->accounts.other);
+  server.send(ok ? 200 : 400, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+}
+
+static void handlePlanPush() {
+  if (!guardRequest()) return;
+  bool ok = server.hasArg("plain") && dashboardPlanApply(server.arg("plain"));
+  server.send(ok ? 200 : 400, "text/plain", ok ? "OK" : "Invalid plan");
+}
+#endif
 
 // Prompt activity from Claude Code hooks: /api/activity?state=running|done|idle.
 // A query argument rather than JSON so a hook is a single curl with no quoting.
@@ -1033,6 +1200,79 @@ static void handleNotFound() {
   }
 }
 
+// ---- routes ----------------------------------------------------------------
+// One table in flash, not a handler on the heap for each route (RouteTable.h,
+// #254). The first row that fits a request takes it, as the first handler did.
+// The theme routes are ThemeWeb.cpp's own.
+static const smalltv::Route<HTTPMethod> kRoutes[] PROGMEM = {
+  {"/", HTTP_GET, handleRoot, nullptr},
+  {"/api/config", HTTP_GET, handleGetConfig, nullptr},
+  {"/api/config", HTTP_POST, handlePostConfig, nullptr},
+  {"/api/status", HTTP_GET, handleStatus, nullptr},
+  {"/api/scan", HTTP_GET, handleScan, nullptr},
+  {"/api/reboot", HTTP_POST, handleReboot, nullptr},
+#if WITH_RAIN && RAIN_MAP_SUPPORTED
+  {"/rainmap.js", HTTP_GET, rainMapWebScript, nullptr},
+  {"/api/rain/map", HTTP_GET, rainMapWebGet, nullptr},
+  {"/api/rain/map", HTTP_POST, rainMapWebPost, handleRainMapUpload},
+  {"/api/rain/map", HTTP_DELETE, rainMapWebDelete, nullptr},
+#elif WITH_RAIN
+  {"/api/rain/map", HTTP_GET, handleRainMapNone, nullptr},
+#endif
+  {"/api/factory", HTTP_POST, handleFactory, nullptr},
+  {"/api/crash/clear", HTTP_POST, handleCrashClear, nullptr},
+  {"/api/refresh", HTTP_POST, handleRefresh, nullptr},
+  {"/api/export", HTTP_GET, handleExport, nullptr},
+  {"/api/import", HTTP_POST, handleImport, nullptr},
+  {"/api/checkupdate", HTTP_GET, handleCheckUpdate, nullptr},
+  {"/api/selfupdate", HTTP_POST, handleSelfUpdate, nullptr},
+  {"/api/usage", HTTP_POST, handleUsagePush, nullptr},   // daemon pushes usage here
+#if WITH_ACCOUNT_DASHBOARD
+  {"/api/usage2", HTTP_POST, handleCodexPush, nullptr},
+  {"/api/usage3", HTTP_POST, handleOtherPush, nullptr},
+  {"/api/plan", HTTP_POST, handlePlanPush, nullptr},
+#endif
+  {"/api/activity", HTTP_POST, handleActivity, nullptr}, // Claude Code hooks
+#if WITH_HA
+  {"/api/ha/clear", HTTP_POST, handleHaClear, nullptr},  // purge HA screens (device + broker retained)
+#endif
+#if WITH_NOTIFY
+  {"/api/notify", HTTP_POST, handleNotify, nullptr},     // full-screen attention overlay
+#endif
+  {"/update", HTTP_POST, handleUpdateDone, handleUpdateUpload},
+  // Common captive-portal probe endpoints
+  {"/generate_204", HTTP_ANY, handleNotFound, nullptr},
+  {"/gen_204", HTTP_ANY, handleNotFound, nullptr},
+  {"/hotspot-detect.html", HTTP_ANY, handleNotFound, nullptr},
+  {"/connecttest.txt", HTTP_ANY, handleNotFound, nullptr},
+};
+static const size_t kRouteCount = sizeof kRoutes / sizeof kRoutes[0];
+
+#if defined(SMALLTV_FAMILY_ESP8266)
+// The one handler the server asks for every route of the table.
+class RouteTableHandler : public esp8266webserver::RequestHandler<WiFiServer> {
+ public:
+  bool canHandle(HTTPMethod method, const String& uri) override {
+    smalltv::Route<HTTPMethod> r;
+    return smalltv::routeFind(kRoutes, kRouteCount, HTTP_ANY, method, uri.c_str(), r);
+  }
+  bool canUpload(const String& uri) override {
+    smalltv::Route<HTTPMethod> r;
+    return smalltv::routeFindUpload(kRoutes, kRouteCount, HTTP_ANY, HTTP_POST, uri.c_str(), r);
+  }
+  bool handle(ESP8266WebServer&, HTTPMethod method, const String& uri) override {
+    smalltv::Route<HTTPMethod> r;
+    if (!smalltv::routeFind(kRoutes, kRouteCount, HTTP_ANY, method, uri.c_str(), r)) return false;
+    r.fn();
+    return true;
+  }
+  void upload(ESP8266WebServer&, const String& uri, HTTPUpload&) override {
+    smalltv::Route<HTTPMethod> r;
+    if (smalltv::routeFindUpload(kRoutes, kRouteCount, HTTP_ANY, HTTP_POST, uri.c_str(), r)) r.ufn();
+  }
+};
+#endif
+
 // ---------------------------------------------------------------------------
 void webPortalBegin(Settings& settings) {
   S = &settings;
@@ -1049,43 +1289,19 @@ void webPortalBegin(Settings& settings) {
 #if WITH_THEME
   themeWebBegin(server, settings, requireAuth, guardAllowed, loginOk, uploadInProgress);
 #endif
-  server.on("/", HTTP_GET, handleRoot);
-  server.on("/api/config", HTTP_GET, handleGetConfig);
-  server.on("/api/config", HTTP_POST, handlePostConfig);
-  server.on("/api/status", HTTP_GET, handleStatus);
-  server.on("/api/scan", HTTP_GET, handleScan);
-  server.on("/api/reboot", HTTP_POST, handleReboot);
 #if WITH_RAIN && RAIN_MAP_SUPPORTED
   rainMapWebBegin(settings, {rainMapUploadAllowed, requireAuth, rainMapSendJson, rainMapSendGzip});
-  server.on("/rainmap.js", HTTP_GET, rainMapWebScript);
-  server.on("/api/rain/map", HTTP_GET, rainMapWebGet);
-  server.on("/api/rain/map", HTTP_POST, rainMapWebPost, handleRainMapUpload);
-  server.on("/api/rain/map", HTTP_DELETE, rainMapWebDelete);
-#elif WITH_RAIN
-  server.on("/api/rain/map", HTTP_GET, handleRainMapNone);
 #endif
-  server.on("/api/factory", HTTP_POST, handleFactory);
-  server.on("/api/crash/clear", HTTP_POST, handleCrashClear);
-  server.on("/api/refresh", HTTP_POST, handleRefresh);
-  server.on("/api/export", HTTP_GET, handleExport);
-  server.on("/api/import", HTTP_POST, handleImport);
-  server.on("/api/checkupdate", HTTP_GET, handleCheckUpdate);
-  server.on("/api/selfupdate", HTTP_POST, handleSelfUpdate);
-  server.on("/api/usage", HTTP_POST, handleUsagePush);   // daemon pushes usage here
-  server.on("/api/activity", HTTP_POST, handleActivity); // Claude Code hooks
-#if WITH_HA
-  server.on("/api/ha/clear", HTTP_POST, handleHaClear);  // purge HA screens (device + broker retained)
+#if defined(SMALLTV_FAMILY_ESP8266)
+  server.addHandler(new RouteTableHandler());
+#else
+  // The ESP32 has the heap for a handler a route, and its server another
+  // handler interface: the same table, registered row by row.
+  for (size_t i = 0; i < kRouteCount; i++) {
+    if (kRoutes[i].ufn) server.on(kRoutes[i].uri, kRoutes[i].method, kRoutes[i].fn, kRoutes[i].ufn);
+    else                server.on(kRoutes[i].uri, kRoutes[i].method, kRoutes[i].fn);
+  }
 #endif
-#if WITH_NOTIFY
-  server.on("/api/notify", HTTP_POST, handleNotify);     // full-screen attention overlay
-#endif
-  server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
-
-  // Common captive-portal probe endpoints
-  server.on("/generate_204", handleNotFound);
-  server.on("/gen_204", handleNotFound);
-  server.on("/hotspot-detect.html", handleNotFound);
-  server.on("/connecttest.txt", handleNotFound);
   server.onNotFound(handleNotFound);
 
   // Headers the guard reads; the server drops all others.

@@ -1,0 +1,8 @@
+# Exact versions, so an install gets the ones this tray was tested with.
+httpx==0.28.1
+Pillow==13.0.0
+pystray==0.19.5
+zeroconf==0.154.0
+icalendar==7.3.3
+recurring-ical-events==3.10.3
+tzdata==2026.6

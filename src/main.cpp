@@ -21,6 +21,7 @@
 #include "Clock.h"
 #include "SunTimes.h"
 #include "WgClient.h"
+#include "TcpOrphans.h"
 #ifdef BTN_PIN
 #include "ButtonDebounce.h"
 #endif
@@ -38,11 +39,18 @@
 #if WITH_USAGE
 #include "UsageMode.h"
 #endif
+#if WITH_ACCOUNT_DASHBOARD
+#include "features/codex/CodexMode.h"
+#include "features/dash/DashMode.h"
+#endif
 #if WITH_RADAR
 #include "RadarMode.h"
 #endif
 #if WITH_RAIN
 #include "RainMode.h"
+#endif
+#if WITH_CALENDAR
+#include "CalMode.h"
 #endif
 #if WITH_HA
 #include "HaBoot.h"
@@ -57,14 +65,25 @@ static DisplayMode* kModes[] = {
 #if WITH_TICKER
   &g_tickerMode,
 #endif
-#if WITH_USAGE
+// The dashboard build never shows the single-account screens. Left in the list,
+// they would clear the readings on every settings save.
+#if WITH_USAGE && !DASHBOARD_ONLY
   &g_usageMode,
+#endif
+#if WITH_ACCOUNT_DASHBOARD
+#if !DASHBOARD_ONLY
+  &g_codexMode,
+#endif
+  &g_dashMode,
 #endif
 #if WITH_RADAR
   &g_radarMode,
 #endif
 #if WITH_RAIN
   &g_rainMode,
+#endif
+#if WITH_CALENDAR
+  &g_calMode,
 #endif
 #if WITH_HA
   &g_haMode,
@@ -86,9 +105,16 @@ static bool carouselHas(const Settings& s, const DisplayMode* m) {
   switch (m->modeConst()) {
     case MODE_STOCKS: return s.carouselTicker;
     case MODE_USAGE:  return s.carouselUsage;
+#if WITH_ACCOUNT_DASHBOARD
+    case MODE_CODEX:  return s.carouselCodex;
+    case MODE_ALL:    return s.carouselAll;
+#endif
     case MODE_RADAR:  return s.carouselRadar;
 #if WITH_RAIN
     case MODE_RAIN:   return s.carouselRain;
+#endif
+#if WITH_CALENDAR
+    case MODE_CALENDAR: return s.carouselCalendar;
 #endif
 #if WITH_HA
     case MODE_HA:     return s.carouselHa;
@@ -155,11 +181,16 @@ bool appCarouselHasPage(const Settings& s) {
 }
 
 static Settings g_settings;
+#if WITH_ACCOUNT_DASHBOARD
+static const char* g_screenId = "";
+const char* appScreenId() { return g_screenId; }
+#endif
 static String   g_resetReason;        // why the chip last reset (diagnostics)
 static bool     g_safeMode = false;   // last reset was an exception -> don't re-enter the crash
 static char     g_epcStr[16] = "";
 static char     g_addrStr[16] = "";
 static int g_lastBr = -1;        // last effective brightness written (-1 = none yet)
+static bool g_lastInverted = false;   // the backlight direction it was written with
 static uint32_t g_btnWakeUntil = 0;  // button wake overrides dimming until this millis()
 #if HAS_LDR
 static uint32_t g_lastAutoBr = 0;
@@ -199,8 +230,9 @@ int appBacklightSteps() { return g_lastBr; }   // last level written, 0..255 (-1
 
 void appApplyBrightness() {
   uint8_t t = appEffectiveBrightness();
-  if ((int)t != g_lastBr) {
+  if ((int)t != g_lastBr || g_settings.backlightInverted != g_lastInverted) {
     g_lastBr = t;
+    g_lastInverted = g_settings.backlightInverted;
     gfxSetBrightnessSteps(t, g_settings.backlightInverted);
   }
 }
@@ -516,6 +548,10 @@ void loop() {
   mqttLoop();
 #endif
 
+  // Closed connections that got no answer and that lwIP would retransmit for
+  // about 38 minutes, 1 KB each (#254, TcpOrphans.h).
+  tcpOrphansService();
+
   if (netMode() == NET_AP) {
     // Setup mode: AP info stays on screen, redrawn when a background retry
     // of the saved networks fails with a new reason.
@@ -588,6 +624,9 @@ void loop() {
 
   DisplayMode* m = activeMode(g_settings);
   if (m) {
+#if WITH_ACCOUNT_DASHBOARD
+    g_screenId = m->id();
+#endif
     if (restore) m->wake(g_settings);
     m->service(g_settings);
   }

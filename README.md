@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/giovi321/smalltv-mod/actions/workflows/build.yml"><img src="https://github.com/giovi321/smalltv-mod/actions/workflows/build.yml/badge.svg?branch=main&amp;event=push" alt="Build"></a>
   <a href="https://github.com/giovi321/smalltv-mod/actions/workflows/docs.yml"><img src="https://github.com/giovi321/smalltv-mod/actions/workflows/docs.yml/badge.svg?branch=main&amp;event=push" alt="Docs"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-WTFPL-blue.svg" alt="License: WTFPL"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
   <img src="https://img.shields.io/badge/platform-ESP8266%20%7C%20ESP32--C2%20%7C%20ESP32-informational" alt="ESP8266, ESP32-C2, and ESP32">
 </p>
 
@@ -29,6 +29,115 @@
 > Not affiliated with GeekMagic or Anthropic. This firmware replaces the stock firmware entirely.
 
 Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
+
+## Codex and dashboard port
+
+For the maintained branch, local deployment details, and design history, see
+the [SmallTV dashboard handoff](docs/dashboard-handoff.md).
+
+The Codex transport and the dashboard started in the [SmallTV-ultra-mod fork](https://github.com/msdxlab/SmallTV-ultra-mod).
+
+The `smalltv_dashboard` build always shows one screen: the minute clock,
+current weather, next day or night forecast, the day's calendar, and both quota
+feeds. Yellow shows usage above the fraction of the quota window that has
+elapsed. Its settings page has a live preview; search for your city to set the
+location, the time zone and the weather. The other builds do not include the
+dashboard.
+
+The Windows tray app in `tools/metertray.py` sends Claude, Codex,
+Antigravity, and planner readings. For a separate Codex sender,
+install `httpx`, sign in to the Codex CLI, and run
+`python tools/codexmeter.py --push-to <clock-address>`. The weather source can
+use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
+
+### Windows tray app
+
+Double-click `tools\install-tray.cmd`. It finds the clock, sets up the app and
+starts it at sign-in. The [install guide](docs/vikno-install.md) covers the
+firmware, Wi-Fi and calendars too.
+
+To run the tray from this checkout instead:
+
+```powershell
+python -m pip install -r tools/requirements-tray.txt
+python tools/metertray.py --clock smalltv.local --claude
+```
+
+`--claude` shows Claude usage, read with the Claude Code sign-in on this computer.
+`--find` lists the clocks on the network.
+
+**Tray bars** selects the five-hour window, weekly window, or whichever has
+higher usage. Yellow marks usage above pace, and the white weekly tick marks
+elapsed time when usage is below pace. **Edit calendars** opens
+`%USERPROFILE%\.smalltv-calendars.txt`. Save one private iCalendar feed per line,
+optionally preceded by your attendee email, then select **Refresh all**.
+The 06:00–midnight strip shows busy time in blue and tentative or free events
+in dashed orange, and dims the hours that have passed. After the last timed
+event ends (from 18:00), or at 21:00 on a day without events, it shows tomorrow
+under a **TOMORROW** label. All-day events are excluded. The tray uses the clock's
+location and time zone for outdoor windows and leaves a five-minute buffer
+before busy events.
+If switching from the standalone helpers, stop them so the combined tray app
+is the only sender.
+
+### AI accounts
+
+The screen shows up to three accounts and adapts its layout to none, one, two or
+three. An account appears with its first reading and keeps its place after a
+restart; untick it under **AI usage** on the settings page to hide it. Without
+any account, the clock, weather and calendar move to the middle.
+
+Leave out `--claude` if you do not use Claude. Codex is skipped when its
+CLI is not installed, or with `--no-codex`.
+
+`--antigravity` shows Google Antigravity usage in the third place. It is
+experimental and needs `agy` 1.5.22 or newer, signed in. The tray app runs
+`agy usage --json` every 10 minutes, which sends no prompt, and never reads the
+sign-in. Gemini models and Claude and GPT models have separate limits there: the
+clock shows Gemini, or the others with `--antigravity claude-gpt`.
+
+Any other service can fill the third place. Send its usage about once a minute:
+
+```powershell
+curl.exe -X POST http://smalltv.local/api/usage3 -H "Content-Type: application/json" -d '{"n":"My service","c":"9b8afb","s":12,"sr":142,"w":30,"wr":4200}'
+```
+
+`n` is the name on the settings page and `c` the colour (RRGGBB), both optional.
+`s` is the percentage used in the 5-hour window and `sr` the minutes until it
+resets; leave them out if there is none. `w` and `wr` are the same for the week.
+
+### Build and deploy the dashboard
+
+From PowerShell, use the tray Python environment, Node.js, and PlatformIO.
+
+```powershell
+.\tools\build-dashboard.ps1
+.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv -CheckOnly
+.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv
+```
+
+Pass `-Python` and `-PlatformIO` to the build command when those executables
+are outside PATH. The build checks the tray imports, updates the generated
+web UI, runs its mode, calendar and dashboard checks, and records the image checksum.
+Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
+to the device hostname shown in its settings. The deploy command checks the
+image, device, and tray task. It uploads the image, waits for the reboot,
+restarts the installed **Vikno tray** task, and waits for a planner update. Use
+`-TrayTask` for a task of your own that runs the tray from this checkout. Remove
+the clock's web password first; the script does not sign in.
+
+The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
+the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
+brightness. It leaves out the stock ticker, plane radar, theme clocks, Home
+Assistant, notification overlays, rain radar and the separate calendar screen.
+Its firmware is in
+`.pio/build/smalltv_dashboard/firmware.bin`.
+The System tab identifies it with a `-dashboard` version suffix. GitHub
+self-updates are disabled for this image.
+
+Export the old settings before a hardware migration. The port reads the older
+dashboard settings and migrates its weather coordinates to the shared device
+location.
 
 <p align="center">
   <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
@@ -52,6 +161,7 @@ Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour 
 - [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
 - [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later
 - [Rain radar](https://giovi321.github.io/smalltv-mod/features/rain/): the last 2 hours of rain around you from RainViewer, animated, with an optional wind arrow
+- [Calendar](https://giovi321.github.io/smalltv-mod/features/calendar/): the next event of your calendar with a countdown, and the two after it, from a Google, iCloud, Nextcloud or Outlook iCal link or a JSON webhook. On the ESP8266 an HTTPS feed needs a [relay](https://github.com/giovi321/smalltv-mod/tree/main/tools/calendar-relay)
 - [Home Assistant screens](https://giovi321.github.io/smalltv-mod/features/ha/): a JSON draw list published over MQTT becomes a full screen
 - [Theme clocks](https://giovi321.github.io/smalltv-mod/features/themes/): installable `.stheme` clock faces, designed in [SmallTV Studio](https://giovi321.github.io/smalltv-studio/)
 - [Notifications](https://giovi321.github.io/smalltv-mod/features/notify/): one HTTP request puts a message on the screen for a few seconds
@@ -103,6 +213,7 @@ A flat desk case with a stand is in [case/](case/), as an STL ready to slice.
 - The plane radar's look reimplements [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar): heading triangles, speed vectors, callsign and altitude tags, and rim dots for out-of-range traffic
 - Rain radar data by [RainViewer](https://www.rainviewer.com) ([personal use](https://www.rainviewer.com/api/weather-maps-api.html), attribution required). The city reference dots embed [GeoNames](https://www.geonames.org) `cities5000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The wind arrow uses [Open-Meteo](https://open-meteo.com) data ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The map under the radars is made in the browser from [Natural Earth](https://www.naturalearthdata.com) data (public domain)
 - The Claude usage mode reimplements [clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter) for this hardware. The mascot frames come from [claudepix](https://claudepix.vercel.app)
+- The tray app's Claude reader is based on [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon), and its Codex reader comes from [SmallTV-ultra-mod](https://github.com/msdxlab/SmallTV-ultra-mod) (both WTFPL)
 - Libraries: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX), [ArduinoJson](https://arduinojson.org/)
 
 ## Disclaimer
@@ -111,4 +222,10 @@ This firmware and the companion daemon are provided as-is, with no warranty of a
 
 ## License
 
-[WTFPL](LICENSE). Do What The F*ck You Want To Public License.
+[PolyForm Noncommercial 1.0.0](LICENSE), from release v3.20.0. The firmware is free for personal use, hobby projects, learning, research and non-profit organisations: you can read, change, build and share it for any of those. Commercial use, for example selling devices with this firmware pre-installed or bundling it into a paid product, needs a separate license; open an issue to ask.
+
+- Releases up to and including v3.19.1 stay under the WTFPL. Nothing already published is taken back
+- A commercial license never covers a contributor's code without that contributor's written agreement
+- Third-party code and data keep their own licenses
+
+The change was announced in [smalltv-mod #200](https://github.com/giovi321/smalltv-mod/issues/200).

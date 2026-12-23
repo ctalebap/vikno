@@ -148,6 +148,66 @@ void UsageSettings::fromJson(JsonObjectConst o) {
   if (o["hide5h"].is<bool>())          hide5h = o["hide5h"];
 }
 
+#if WITH_ACCOUNT_DASHBOARD
+static const char* accountShowName(AccountShow show) {
+  return show == ACCOUNT_ON ? "on" : show == ACCOUNT_OFF ? "off" : "auto";
+}
+
+static void readAccountShow(JsonVariantConst value, AccountShow& show) {
+  if (value == "on") show = ACCOUNT_ON;
+  else if (value == "off") show = ACCOUNT_OFF;
+  else if (value == "auto") show = ACCOUNT_AUTO;
+}
+
+void AccountSettings::toJson(JsonObject o) const {
+  o["claude"] = accountShowName(claude);
+  o["codex"] = accountShowName(codex);
+  o["other"] = accountShowName(other);
+}
+
+void AccountSettings::fromJson(JsonObjectConst o) {
+  readAccountShow(o["claude"], claude);
+  readAccountShow(o["codex"], codex);
+  readAccountShow(o["other"], other);
+}
+
+void WeatherSettings::setDefaults() {
+  webhookUrl = city = "";
+  pollSec = 900;
+  enabled = showHumidity = format24h = true;
+  unitsF = false;
+}
+
+void WeatherSettings::toJson(JsonObject o) const {
+  o["enabled"] = enabled;
+  o["webhookUrl"] = webhookUrl;
+  o["city"] = city;
+  o["pollSec"] = pollSec;
+  o["unitsF"] = unitsF;
+  o["showHumidity"] = showHumidity;
+  o["format24h"] = format24h;
+}
+
+void WeatherSettings::fromJson(JsonObjectConst o) {
+  if (o["enabled"].is<bool>()) enabled = o["enabled"];
+  if (o["webhookUrl"].is<const char*>()) {
+    webhookUrl = o["webhookUrl"].as<String>();
+    webhookUrl.trim();
+  }
+  if (o["source"] == "direct") webhookUrl = "";   // older dashboard settings
+  if (o["city"].is<const char*>()) {
+    // The screen's font has plain ASCII only.
+    city = "";
+    for (const char* c = o["city"]; *c && city.length() < 10; ++c)
+      if (*c >= ' ' && *c <= '~') city += *c;
+  }
+  if (o["pollSec"].is<int>()) pollSec = constrain(o["pollSec"].as<int>(), 300, 21600);
+  if (o["unitsF"].is<bool>()) unitsF = o["unitsF"];
+  if (o["showHumidity"].is<bool>()) showHumidity = o["showHumidity"];
+  if (o["format24h"].is<bool>()) format24h = o["format24h"];
+}
+#endif
+
 // ===========================================================================
 // Clock / night mode slice
 // ===========================================================================
@@ -571,6 +631,61 @@ void RainSettings::fromJson(JsonObjectConst o) {
 }
 
 // ===========================================================================
+// Calendar slice
+// ===========================================================================
+void CalSettings::setDefaults() {
+  source = CAL_SOURCE_ICS;
+  url = "";
+  pollSec = DEFAULT_CAL_POLL_SEC;
+  days = DEFAULT_CAL_DAYS;
+  showAllDay = true;
+  showLocation = true;
+}
+
+// "https://calendar.google.com/calendar/ical/..." -> "https://calendar.google.com":
+// enough for the page to show which feed is set, nothing of the secret path.
+static String urlOrigin(const String& u) {
+  int scheme = u.indexOf("://");
+  if (scheme < 0) return "";
+  // Up to the path, query or fragment: a relay may carry its token in any.
+  int end = -1;
+  for (unsigned i = scheme + 3; i < u.length(); i++) {
+    char c = u[i];
+    if (c == '/' || c == '?' || c == '#') { end = (int)i; break; }
+  }
+  String host = end < 0 ? u : u.substring(0, end);
+  int at = host.lastIndexOf('@');   // drop user:password@
+  if (at > scheme) host = host.substring(0, scheme + 3) + host.substring(at + 1);
+  return host;
+}
+
+void CalSettings::toJson(JsonObject o, bool includeSecrets) const {
+  o[F("source")]       = source;
+  o[F("urlSet")]       = url.length() > 0;
+  o[F("urlHost")]      = urlOrigin(url);
+  if (includeSecrets) o["url"] = url;
+  o["pollSec"]         = pollSec;
+  o[F("days")]         = days;
+  o[F("showAllDay")]   = showAllDay;
+  o[F("showLocation")] = showLocation;
+}
+
+void CalSettings::fromJson(JsonObjectConst o) {
+  if (o[F("source")].is<int>()) source = constrain((int)o[F("source")], 0, 1);   // CAL_SOURCE_*
+  if (o["url"].is<const char*>()) {
+    String u = o["url"].as<String>();
+    u.trim();
+    // Blank keeps the stored address (the page never gets it back to resend).
+    if (u.length() && u.length() <= CAL_URL_MAX) url = u;
+  }
+  if (o[F("urlClear")].is<bool>() && o[F("urlClear")].as<bool>()) url = "";
+  if (o["pollSec"].is<int>())         pollSec = constrain((int)o["pollSec"], 300, 3600);
+  if (o[F("days")].is<int>())         days = constrain((int)o[F("days")], 1, 60);
+  if (o[F("showAllDay")].is<bool>())   showAllDay = o[F("showAllDay")];
+  if (o[F("showLocation")].is<bool>()) showLocation = o[F("showLocation")];
+}
+
+// ===========================================================================
 // Top-level settings
 // ===========================================================================
 void Settings::setDefaults() {
@@ -591,6 +706,7 @@ void Settings::setDefaults() {
   carouselTicker = carouselUsage = carouselRadar = carouselHa = true;
   carouselRain = false;    // opt in: fetches from a third-party service, nobody gets it from an upgrade
   carouselTheme = false;   // opt in: needs an installed theme, else the slot shows an error
+  carouselCalendar = false;   // opt in: needs a feed address
   httpTimeout = DEFAULT_HTTP_TIMEOUT;
 
   brightness = DEFAULT_BRIGHTNESS;
@@ -600,8 +716,15 @@ void Settings::setDefaults() {
 
   ticker.setDefaults();
   usage.setDefaults();
+#if WITH_ACCOUNT_DASHBOARD
+  codex.setDefaults();
+  weather.setDefaults();
+  accounts.setDefaults();
+  carouselCodex = carouselAll = false;
+#endif
   radar.setDefaults();
   rain.setDefaults();
+  calendar.setDefaults();
   ha.setDefaults();
   clock.setDefaults();
   display.setDefaults();
@@ -684,8 +807,11 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
 
   // Mode + shared HTTP/display
   root["themeId"] = s.themeId;
-  root["mode"]              = (s.mode == MODE_THEME)    ? "theme"
+  root["mode"]              = (s.mode == MODE_ALL)      ? "all"
+                            : (s.mode == MODE_CODEX)    ? "codex"
+                            : (s.mode == MODE_THEME)    ? "theme"
                             : (s.mode == MODE_RAIN)     ? "rain"
+                            : (s.mode == MODE_CALENDAR) ? "calendar"
                             : (s.mode == MODE_RADAR)    ? "radar"
                             : (s.mode == MODE_USAGE)    ? "usage"
                             : (s.mode == MODE_HA)       ? "ha"
@@ -697,6 +823,7 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
   root["carouselHa"]        = s.carouselHa;
   root["carouselTheme"]     = s.carouselTheme;
   root[F("carouselRain")]      = s.carouselRain;
+  root[F("carouselCalendar")]  = s.carouselCalendar;
   root["httpTimeout"]       = s.httpTimeout;
   root["brightness"]        = s.brightness;
   root["autoBrightness"]    = s.autoBrightness;
@@ -706,8 +833,16 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
   // Feature slices
   s.ticker.toJson(root["ticker"].to<JsonObject>());
   s.usage.toJson(root["usage"].to<JsonObject>());
+#if WITH_ACCOUNT_DASHBOARD
+  root["carouselCodex"] = s.carouselCodex;
+  root["carouselAll"] = s.carouselAll;
+  s.codex.toJson(root["codex"].to<JsonObject>());
+  s.weather.toJson(root["weather"].to<JsonObject>());
+  s.accounts.toJson(root["accounts"].to<JsonObject>());
+#endif
   s.radar.toJson(root["radar"].to<JsonObject>());
   s.rain.toJson(root["rain"].to<JsonObject>());
+  s.calendar.toJson(root[F("calendar")].to<JsonObject>(), includeSecrets);
   s.ha.toJson(root["ha"].to<JsonObject>(), includeSecrets);
   s.clock.toJson(root["clock"].to<JsonObject>());
   s.display.toJson(root["display"].to<JsonObject>());
@@ -718,8 +853,29 @@ void settingsToJson(const Settings& s, JsonObject root, bool includeSecrets) {
 
 // Apply only the keys that are present (partial update friendly). Accepts both
 // the nested layout and the legacy flat layout (feature keys at the top level).
+#if DASHBOARD_ONLY
+// The name is part of the page's address: letters, digits, - and _.
+static bool hostnameUsable(const char* name) {
+  size_t length = strlen(name);
+  if (!length || length > 32 || !isalnum((unsigned char)name[0])) return false;
+  for (size_t i = 0; i < length; i++)
+    if (!isalnum((unsigned char)name[i]) && name[i] != '-' && name[i] != '_') return false;
+  return true;
+}
+// The Wi-Fi core opens no hotspot at all with a name or password outside these limits.
+static bool apSsidUsable(const char* ssid) { return *ssid && strlen(ssid) <= 32; }
+static bool apPassUsable(const char* pass) {
+  size_t length = strlen(pass);
+  return !length || (length >= 8 && length <= 63);
+}
+#else
+static bool hostnameUsable(const char*) { return true; }
+static bool apSsidUsable(const char*) { return true; }
+static bool apPassUsable(const char*) { return true; }
+#endif
+
 void settingsApplyJson(Settings& s, JsonObjectConst root) {
-  if (root["hostname"].is<const char*>()) s.hostname = root["hostname"].as<String>();
+  if (root["hostname"].is<const char*>() && hostnameUsable(root["hostname"])) s.hostname = root["hostname"].as<String>();
 
   if (root["wifi"].is<JsonArrayConst>()) {
     // The list is authoritative when present (order = try priority, missing
@@ -756,14 +912,17 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
       if (s.wifiCount < 1) s.wifiCount = 1;
     }
   }
-  if (root["apSsid"].is<const char*>()) s.apSsid = root["apSsid"].as<String>();
+  if (root["apSsid"].is<const char*>() && apSsidUsable(root["apSsid"])) s.apSsid = root["apSsid"].as<String>();
   // AP password: apply as-is when present (empty allowed => open AP).
-  if (root["apPass"].is<const char*>()) s.apPass = root["apPass"].as<String>();
+  if (root["apPass"].is<const char*>() && apPassUsable(root["apPass"])) s.apPass = root["apPass"].as<String>();
 
   if (root["mode"].is<const char*>()) {
     String m = root["mode"].as<String>();
-    s.mode = m.equalsIgnoreCase("theme")    ? MODE_THEME
+    s.mode = m.equalsIgnoreCase("all")      ? MODE_ALL
+           : m.equalsIgnoreCase("codex")    ? MODE_CODEX
+           : m.equalsIgnoreCase("theme")    ? MODE_THEME
            : m.equalsIgnoreCase("rain")     ? MODE_RAIN
+           : m.equalsIgnoreCase("calendar") ? MODE_CALENDAR
            : m.equalsIgnoreCase("radar")    ? MODE_RADAR
            : m.equalsIgnoreCase("usage")    ? MODE_USAGE
            : m.equalsIgnoreCase("ha")       ? MODE_HA
@@ -771,6 +930,9 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
            : m.equalsIgnoreCase("stocks")   ? MODE_STOCKS
            : s.mode;   // empty or unknown: a save that names no mode keeps the stored one
   }
+#if DASHBOARD_ONLY
+  s.mode = MODE_ALL;   // also corrects settings stored or exported by another build
+#endif
   if (root["themeId"].is<const char*>()) {
     String id = root["themeId"].as<String>();
     bool valid = id.length() <= 48;
@@ -787,6 +949,7 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   if (root["carouselHa"].is<bool>())      s.carouselHa = root["carouselHa"];
   if (root["carouselTheme"].is<bool>())   s.carouselTheme = root["carouselTheme"];
   if (root[F("carouselRain")].is<bool>())    s.carouselRain = root[F("carouselRain")];
+  if (root[F("carouselCalendar")].is<bool>()) s.carouselCalendar = root[F("carouselCalendar")];
 
   if (root["httpTimeout"].is<int>())        s.httpTimeout = constrain((int)root["httpTimeout"], 1000, 20000);
   if (root["brightness"].is<int>())         s.brightness = constrain((int)root["brightness"], 0, 100);
@@ -804,9 +967,28 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
   // Radar has no legacy flat layout; only apply when its nested object is present.
   if (root["radar"].is<JsonObjectConst>()) s.radar.fromJson(root["radar"].as<JsonObjectConst>());
   if (root["rain"].is<JsonObjectConst>()) s.rain.fromJson(root["rain"].as<JsonObjectConst>());
+  if (root[F("calendar")].is<JsonObjectConst>()) s.calendar.fromJson(root[F("calendar")].as<JsonObjectConst>());
   // HA has no legacy flat layout either; only apply when its object is present.
   if (root["ha"].is<JsonObjectConst>()) s.ha.fromJson(root["ha"].as<JsonObjectConst>());
   if (root["clock"].is<JsonObjectConst>()) s.clock.fromJson(root["clock"].as<JsonObjectConst>());
+#if WITH_ACCOUNT_DASHBOARD
+  if (root["carouselCodex"].is<bool>()) s.carouselCodex = root["carouselCodex"];
+  if (root["carouselAll"].is<bool>()) s.carouselAll = root["carouselAll"];
+  if (root["codex"].is<JsonObjectConst>()) s.codex.fromJson(root["codex"].as<JsonObjectConst>());
+  if (root["accounts"].is<JsonObjectConst>()) s.accounts.fromJson(root["accounts"].as<JsonObjectConst>());
+  if (root["weather"].is<JsonObjectConst>()) {
+    JsonObjectConst weather = root["weather"].as<JsonObjectConst>();
+    s.weather.fromJson(weather);
+    // Old dashboard exports store the location under weather. Explicit
+    // device coordinates take precedence, including a deliberate reset to 0,0.
+    JsonObjectConst clock = root["clock"].as<JsonObjectConst>();
+    if (s.clock.lat == 0 && s.clock.lon == 0 && clock["lat"].isNull() && clock["lon"].isNull() &&
+        weather["lat"].is<float>() && weather["lon"].is<float>()) {
+      s.clock.lat = constrain(weather["lat"].as<float>(), -90.0f, 90.0f);
+      s.clock.lon = constrain(weather["lon"].as<float>(), -180.0f, 180.0f);
+    }
+  }
+#endif
   if (root["display"].is<JsonObjectConst>()) s.display.fromJson(root["display"].as<JsonObjectConst>());
   if (root["wg"].is<JsonObjectConst>()) s.wg.fromJson(root["wg"].as<JsonObjectConst>());
   if (root["auth"].is<JsonObjectConst>()) s.auth.fromJson(root["auth"].as<JsonObjectConst>());

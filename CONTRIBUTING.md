@@ -25,6 +25,7 @@ A board-specific limit is accepted only where the hardware cannot support the fe
 - State which boards the change ran on and which were only built. An untested board is fine, an unstated one is not
 - On the ESP8266, report free heap while the feature runs alongside the stock ticker's TLS fetch
 - CI fails any image left with less than 8 KB free in its app slot
+- CI fails an ESP8266 image whose static RAM leaves less than 34,304 B of the 80 KB DRAM
 
 ## ESP8266 memory and untrusted input
 
@@ -56,4 +57,4 @@ The ESP8266 runs a theme with about 7 KB of heap free when Home Assistant is on 
 
 ## License
 
-Contributions are released under the WTFPL, the same license as the rest of the repo.
+Contributions are accepted under the [PolyForm Noncommercial License 1.0.0](LICENSE), the same license as the rest of the repo. By opening a pull request you agree to license your contribution under it. A commercial license never covers your code without your written agreement.

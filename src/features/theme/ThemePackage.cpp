@@ -1,4 +1,5 @@
 #include "ThemePackage.h"
+#include "ThemeText.h"
 #ifdef ARDUINO
 #include "config.h"
 #endif
@@ -6,12 +7,8 @@
 #include <algorithm>
 #include <cstring>
 #include <utility>
-#ifdef ARDUINO
-#include <pgmspace.h>
-#else
+#ifndef ARDUINO
 #define PROGMEM
-#define strlen_P strlen
-#define memcpy_P memcpy
 #endif
 namespace smalltv {
 // The font messages sit in flash on the ESP8266, where a string literal
@@ -23,13 +20,6 @@ static const char missingFont[] PROGMEM = "].font: missing font: ";
 static const char cannotRead[] PROGMEM = ": cannot read";
 static const char tooManyFontFiles[] PROGMEM = ": more than 4 fonts in the package, the most a theme can use";
 static_assert(MaxFonts == 4, "tooManyFontFiles names the limit");
-// Appended in place: a temporary string took 32 B more of each caller's
-// stack frame.
-static void appendFlash(std::string& to, const char* text) {
-  const size_t at = to.size();
-  to.resize(at + strlen_P(text));
-  memcpy_P(&to[at], text, to.size() - at);
-}
 // Both container formats (STH1 packages, STI1/STI2 images) are little-endian.
 static uint16_t u16(const uint8_t* b) { return b[0] | (uint16_t(b[1]) << 8); }
 static uint32_t u32(const uint8_t* b) { return u16(b) | (uint32_t(u16(b + 2)) << 16); }
@@ -205,7 +195,7 @@ __attribute__((noinline)) bool Package::validate(ThemeSummary& summary, std::str
 __attribute__((noinline)) bool Package::openManifest(uint32_t& offset, uint32_t& length, std::string& error) {
   if (!readIndex(error)) return false;
   if (!findManifest(offset, length)) {
-    error = "Missing theme.json";
+    assignFlash(error, PSTR("Missing theme.json"));
     return false;
   }
   return true;
@@ -219,7 +209,7 @@ __attribute__((noinline)) bool Package::readIndex(std::string& error) {
   firstCompressed_ = NoSlot;
   generation_ = ++loadCount;
   std::vector<Glyph>().swap(glyphs_);
-  error = "Invalid or truncated .stheme package";
+  assignFlash(error, PSTR("Invalid or truncated .stheme package"));
   uint8_t b[12];
   uint32_t size = source_.size();
   // Header: "STH1" magic, uint16 entry count, uint16 reserved (must be 0).
@@ -249,8 +239,8 @@ __attribute__((noinline)) bool Package::readIndex(std::string& error) {
     if (path == "theme.json") {
       if (e.length == 0 || e.length > MaxManifest) return false;
     } else if (path.compare(0, 6, "fonts/") == 0 && path.size() > 10 && path.compare(path.size() - 4, 4, ".stf") == 0) {
-      // A font (spec 2, #31): "STF1", then the line height, baseline, first
-      // code point, glyph count and fallback code point, 3 zero bytes;
+      // A font (spec 2): "STF1" or "STF2", then the line height, baseline, first
+      // code point, dense count, fallback, sparse count and two zeros;
       // checkFont() checks the rest. A manifest can use MaxFonts fonts, so
       // a package with more is refused before they are checked: each check
       // reads the whole font (#69 review).
@@ -259,7 +249,7 @@ __attribute__((noinline)) bool Package::readIndex(std::string& error) {
         appendFlash(error, tooManyFontFiles);
         return false;
       }
-      if (e.length < 12 || !source_.read(pos, b, 12) || memcmp(b, "STF1", 4)) return false;
+      if (e.length < 12 || !source_.read(pos, b, 12) || (memcmp(b, "STF1", 4) && memcmp(b, "STF2", 4))) return false;
       // The baseline is the ascent, the rows of the line box above it, so 1
       // to the line height. A packer that found no ink above the baseline
       // wrote 0 (#31 review): that gets a message of its own.
@@ -270,7 +260,7 @@ __attribute__((noinline)) bool Package::readIndex(std::string& error) {
       }
       e.compressed = true;
       e.width = b[6];
-      e.height = b[7];
+      e.height = b[7] + b[9];
       font = true;
       if (!checkFont(e)) return false;
     } else {
@@ -336,10 +326,10 @@ bool Package::checkSpec(uint8_t spec, std::string& error) const {
   const Run* run = runOf(firstCompressed_);
   const bool font = run && run->kind == Run::Font;
   std::string path(run ? run->pathLength : 0, '\0');
-  if (!run || !source_.read(offsets_[firstCompressed_] - run->pathLength, &path[0], path.size())) path = font ? "a font" : "an image";
+  if (!run || !source_.read(offsets_[firstCompressed_] - run->pathLength, &path[0], path.size())) assignFlash(path, font ? PSTR("a font") : PSTR("an image"));
   error = path;
   if (font) appendFlash(error, fontNeedsSpec2);
-  else error += ": STI2 image needs \"spec\": 2";
+  else appendFlash(error, PSTR(": STI2 image needs \"spec\": 2"));
   return false;
 }
 // Assets are validated against the parsed manifest only after parseTheme()
@@ -350,6 +340,13 @@ __attribute__((noinline)) bool Package::checkAssets(Theme& candidate, std::strin
   for (size_t i = 0; i < candidate.layers.size(); ++i)
     if (!checkLayerAssets(i, candidate.layers[i], error)) return false;
   return true;
+}
+// "layers[N]<what><path of the frame>". Out of line: the strings of the message
+// stay off checkLayerAssets()'s frame.
+__attribute__((noinline)) static void assetError(std::string& error, size_t index, const char* what, const Layer& l, unsigned frame) {
+  error = "layers[" + std::to_string(index);
+  appendFlash(error, what);
+  error += assetPath(l, frame);
 }
 // The pictures of one layer (layer number `index`), against the package: every
 // frame must be there, an animation's frames must have the layer's width and
@@ -363,7 +360,7 @@ __attribute__((noinline)) bool Package::checkLayerAssets(size_t index, Layer& l,
     Entry e;
     const size_t slot = slotOf(assetPath(l, frame));
     if (slot == NoSlot || !describe(slot, e) || !e.stride) {
-      error = "layers[" + std::to_string(index) + "].source: missing asset: " + assetPath(l, frame);
+      assetError(error, index, PSTR("].source: missing asset: "), l, frame);
       return false;
     }
     if (l.type == LayerType::Image) {
@@ -371,7 +368,7 @@ __attribute__((noinline)) bool Package::checkLayerAssets(size_t index, Layer& l,
       l.width = static_cast<uint8_t>(e.width);
       l.height = static_cast<uint8_t>(e.height);
     } else if (l.width != e.width || l.height != e.height) {
-      error = "layers[" + std::to_string(index) + "].source: frame dimensions do not match width/height: " + assetPath(l, frame);
+      assetError(error, index, PSTR("].source: frame dimensions do not match width/height: "), l, frame);
       return false;
     }
   }
@@ -591,7 +588,8 @@ bool Package::blendRow(AssetHandle handle, AssetSlot& slot, int y, int x, int co
   return readRow(handle, &slot, y, x, count, nullptr, nullptr, pixels);
 }
 // An STF font (spec 2): the 12-byte header (see readIndex()), one 8-byte
-// record per code point from the first on, then the glyph bitmaps. A record
+// record per dense code point. STF2 adds sorted pairs of a BMP key (u16)
+// and the same record. Both sets share one bitmap area. A record
 // is a u16 bitmap offset (from the start of the bitmaps), the advance, the
 // ink's left and top within the glyph's advance and the line, its width and
 // height, and a zero byte; an advance of 0 means no glyph, with all 8 bytes
@@ -603,7 +601,7 @@ bool Package::blendRow(AssetHandle handle, AssetSlot& slot, int y, int x, int co
 // install, at every load and in the listing: the records and the bitmaps
 // are each read front to back through a 64-byte window, and the check
 // pauses for the device after every glyph (#69 review). The largest font
-// the format allows is about 1,040 reads, and readIndex() lets a package
+// the format allows is about 1,060 reads, and readIndex() lets a package
 // carry at most MaxFonts of them.
 bool Package::checkFont(const Entry& e) const {
   uint8_t h[12];
@@ -611,17 +609,31 @@ bool Package::checkFont(const Entry& e) const {
   const unsigned height = h[4], first = h[6], count = h[7], fallback = h[8];
   // The baseline, h[5], is checked in readIndex(), with its own message.
   if (height < 6 || height > 96 || first < 32 || !count || first + count > 127 ||
-      fallback < first || fallback >= first + count || h[9] || h[10] || h[11] || e.length < 12 + 8 * count) return false;
-  const uint32_t bitmaps = 12 + 8 * count;
+      fallback < first || fallback >= first + count || h[10] || h[11] || e.length < 12 + 8 * count) return false;
+  const unsigned sparse = h[9];
+  if (h[3] == '2') {
+    if (!sparse || sparse > ThemeFont::MaxSparse || first != 32 || count != ThemeFont::DenseCount) return false;
+  } else if (sparse) return false;
+  const uint32_t bitmaps = 12 + 8 * count + 10 * sparse;
+  if (bitmaps > e.length) return false;
+  unsigned previous = 127;
   Reader records(source_, e.offset + 12, e.offset + bitmaps);
   Reader bits(source_, e.offset + bitmaps, e.offset + e.length);
   uint32_t at = 0;
   bool hasFallback = false;
-  for (unsigned i = 0; i < count; ++i) {
+  for (unsigned i = 0; i < count + sparse; ++i) {
     if (i > 0) source_.pause();
+    if (i >= count) {
+      uint8_t key[2];
+      if (!records.byte(key[0]) || !records.byte(key[1])) return false;
+      const unsigned cp = u16(key);
+      if (cp <= previous || (cp >= 0xd800 && cp <= 0xdfff)) return false;
+      previous = cp;
+    }
     uint8_t g[8];
     for (uint8_t& byte : g) if (!records.byte(byte)) return false;
     const unsigned advance = g[2], left = g[3], top = g[4], width = g[5], rows = g[6], bytes = (width + 1) / 2;
+    if (i >= count && !advance) return false;
     if (!width || !rows) {
       // No glyph, or one without ink (a space): no bitmap.
       if (u16(g) || left || top || width || rows || g[7] || advance > 120) return false;
@@ -680,18 +692,24 @@ __attribute__((noinline)) bool Package::checkLayerFont(size_t index, Layer& l, T
   if (!font.advances.empty()) return true;
   font.first = h[6];
   font.fallback = h[8];
-  font.advances.assign(h[7], 0);
-  Reader reader(source_, offset + 12, offset + 12 + 8u * h[7]);
-  for (uint8_t& advance : font.advances) {
-    uint8_t g[8];
-    for (uint8_t& byte : g) {
-      if (reader.byte(byte)) continue;
-      // The file could not be read here (the records were read whole when the index was built): say which one.
-      error = path;
-      appendFlash(error, cannotRead);
-      return false;
+  font.sparse = h[9];
+  const unsigned count = h[7] + h[9];
+  font.advances.assign(count + 2u * h[9], 0);
+  Reader reader(source_, offset + 12, offset + 12 + 8u * count + 2u * h[9]);
+  auto readByte = [&](uint8_t& value) {
+    if (reader.byte(value)) return true;
+    error = path;
+    appendFlash(error, cannotRead);
+    return false;
+  };
+  for (unsigned i = 0; i < count; ++i) {
+    if (i >= h[7]) {
+      const unsigned at = count + 2 * (i - h[7]);
+      if (!readByte(font.advances[at]) || !readByte(font.advances[at + 1])) return false;
     }
-    advance = g[2];
+    uint8_t g[8];
+    for (uint8_t& byte : g) if (!readByte(byte)) return false;
+    font.advances[i] = g[2];
   }
   return true;
 }
@@ -707,7 +725,9 @@ bool Package::glyphRow(AssetHandle handle, uint8_t code, int y, uint8_t* coverag
   Glyph& g = glyphs_[code % GlyphSlots];
   if (g.code != code || g.font != handle) {
     uint8_t b[8];
-    if (!source_.read(offset + 12 + 8u * (code - first), b, 8)) return false;
+    // Sparse entries start at slot 127 and each has a two-byte key before its record.
+    const unsigned keys = code >= ThemeFont::FirstSparse ? code - ThemeFont::FirstSparse + 1 : 0;
+    if (!source_.read(offset + 12 + 8u * (code - first) + 2u * keys, b, 8)) return false;
     g.font = static_cast<uint8_t>(handle);   // below MaxEntries
     g.code = code;
     g.bitmap = u16(b);
@@ -721,7 +741,9 @@ bool Package::glyphRow(AssetHandle handle, uint8_t code, int y, uint8_t* coverag
   if (y < g.top || y >= g.top + g.rows) return true;
   if (g.width > MaxGlyphWidth) return false;   // the load check allows none; `coverage` has no room for it
   const unsigned bytes = (g.width + 1) / 2;
-  if (!source_.read(offset + 12 + 8u * records + g.bitmap + (y - g.top) * bytes, coverage, bytes)) return false;
+  const unsigned keys = records > ThemeFont::DenseCount ? records - ThemeFont::DenseCount : 0;
+  const uint32_t bitmaps = offset + 12 + 8u * records + 2u * keys;
+  if (!source_.read(bitmaps + g.bitmap + (y - g.top) * bytes, coverage, bytes)) return false;
   for (int i = g.width - 1; i >= 0; --i) coverage[i] = (i % 2 ? coverage[i / 2] & 15 : coverage[i / 2] >> 4) * 17;
   width = g.width;
   return true;

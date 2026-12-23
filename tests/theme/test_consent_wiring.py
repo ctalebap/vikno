@@ -103,7 +103,7 @@ class RouteTests(unittest.TestCase):
         handler = body(WEB, "void setLocationConsent()")
         self.assertIn('case smalltv::GrantVerdict::NoLocation:\n      reply(400, F("This theme does not use the device location"));\n      return;', handler)
         self.assertIn('case smalltv::GrantVerdict::MemoryError:\n      reply(503, F("Not enough memory to check this theme; nothing was changed. Try again."));\n      return;', handler)
-        self.assertIn('case smalltv::GrantVerdict::Invalid:\n      reply(400, "Invalid installed theme");\n      return;', handler)
+        self.assertIn('case smalltv::GrantVerdict::Invalid:\n      reply(400, F("Invalid installed theme"));\n      return;', handler)
         # the switch is set only after the package was read and has hosts
         # the line written has the switch on, and the set is changed only once it was written
         written = handler.index("writeGrant(id, found)")
@@ -211,8 +211,13 @@ class ListAndBootTests(unittest.TestCase):
         # the hosts come from the index line, or from the package when there is no line
         fill = body(WEB, "__attribute__((noinline)) uint32_t fillFromIndex(")
         self.assertIn("setHosts(line.hosts.c_str())", fill)
+        # the list's check of a package is inspectListed(), which fills the row: the hosts of the package come from its summary
         inspect = body(WEB, "__attribute__((noinline)) bool inspectInto(")
-        self.assertIn("setHosts(info.hosts.c_str())", inspect)
+        self.assertIn("smalltv::inspectListed(", inspect)
+        listed = body(CATALOG, "inline bool inspectListed(")
+        fill = body(CATALOG, "inline void fillListed(")
+        self.assertIn("check->summary.hosts.c_str()", listed)
+        self.assertIn("row.setHosts(hosts)", fill)
 
     def test_a_rewrite_of_the_index_from_the_list_keeps_hosts_and_switch(self):
         write = body(WEB, "__attribute__((noinline)) void writeIndex(")
