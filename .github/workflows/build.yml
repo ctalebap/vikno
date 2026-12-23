@@ -181,6 +181,7 @@ jobs:
           sh tests/dashboard/run.sh
           PYSTRAY_BACKEND=dummy python3 tests/dashboard/test_dayplanner.py
           python3 tests/dashboard/test_claudemeter.py
+          python3 tests/dashboard/test_antigravitymeter.py
 
       # The rain frame set: frames named by their radar time, incremental
       # polls, and a set that stays consistent through failed downloads,

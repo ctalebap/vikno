@@ -44,8 +44,8 @@ elapsed. Its settings page has a live preview; search for your city to set the
 location, the time zone and the weather. The other builds do not include the
 dashboard.
 
-The Windows tray app in `tools/metertray.py` sends Claude, Codex, and
-planner readings. For a separate Codex sender,
+The Windows tray app in `tools/metertray.py` sends Claude, Codex,
+Antigravity, and planner readings. For a separate Codex sender,
 install `httpx`, sign in to the Codex CLI, and run
 `python tools/codexmeter.py --push-to <clock-address>`. The weather source can
 use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
@@ -89,6 +89,12 @@ any account, the clock, weather and calendar move to the middle.
 
 Leave out `--claude` if you do not use Claude. Codex is skipped when its
 CLI is not installed, or with `--no-codex`.
+
+`--antigravity` shows Google Antigravity usage in the third place. It is
+experimental and needs `agy` 1.5.22 or newer, signed in. The tray app runs
+`agy usage --json` every 10 minutes, which sends no prompt, and never reads the
+sign-in. Gemini models and Claude and GPT models have separate limits there: the
+clock shows Gemini, or the others with `--antigravity claude-gpt`.
 
 Any other service can fill the third place. Send its usage about once a minute:
 

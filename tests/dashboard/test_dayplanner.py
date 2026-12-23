@@ -283,8 +283,9 @@ class TrayCase(unittest.TestCase):
             icon = metertray.make_icon(bars)
             return sum(icon.getpixel((40, y)) == (0x56, 0x5F, 0x69, 255) for y in range(64))
 
-        claude, codex = ("#ef9b73", None), ("#45d5b3", None)
-        self.assertEqual([rows([]), rows([claude]), rows([claude, codex])], [0, 30, 60])
+        claude, codex, other = ("#ef9b73", None), ("#45d5b3", None), ("#9b8afb", None)
+        self.assertEqual([rows([]), rows([claude]), rows([claude, codex]), rows([claude, codex, other])],
+                         [0, 30, 60, 48])
 
     def test_tray_starts_without_accounts(self):
         with (mock.patch.object(sys, "argv", ["metertray.py", "--clock", "clock.test"]),

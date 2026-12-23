@@ -18,7 +18,8 @@ param(
     [string]$Clock,          # Name or address; found on the network when left out
     [switch]$NoClaude,       # Do not show Claude usage
     [switch]$NoCodex,        # Do not show Codex usage
-    [switch]$Yes,            # Answer yes to every question
+    [switch]$Antigravity,    # Show Antigravity usage (experimental)
+    [switch]$Yes,            # Answer yes to every question, but leave Antigravity out
     [switch]$Uninstall,
     [switch]$NoStart,        # Set up the files only, without starting at sign-in
     # Not under AppData: Python from the Microsoft Store redirects writes there.
@@ -103,7 +104,7 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Set-Content -LiteralPath $marker -Value 'Installed by install-tray.ps1. Remove with: install-tray.ps1 -Uninstall'
 if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }
 New-Item -ItemType Directory -Path $app | Out-Null
-foreach ($file in 'metertray.py', 'dayplanner.py', 'claudemeter.py', 'codexmeter.py', 'requirements-tray.txt') {
+foreach ($file in 'metertray.py', 'dayplanner.py', 'claudemeter.py', 'codexmeter.py', 'antigravitymeter.py', 'requirements-tray.txt') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $app -Recurse
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
@@ -151,6 +152,13 @@ $codexFound = (Get-Command codex -ErrorAction SilentlyContinue) -or
 if ($NoCodex -or !$codexFound -or
     !(Confirm-Choice 'Show Codex usage? This asks the Codex app on this computer.')) {
     $arguments += ' --no-codex'
+}
+$agyFound = (Get-Command agy -ErrorAction SilentlyContinue) -or
+    (Test-Path -LiteralPath (Join-Path $HOME '.gemini\bin\agy.exe')) -or
+    (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'agy\bin\agy.exe'))
+if ($Antigravity -or ($agyFound -and !$Yes -and
+    (Read-Host 'Show Antigravity usage? Experimental: runs its agy tool every 10 minutes. [y/N]') -match '^\s*y')) {
+    $arguments += ' --antigravity'
 }
 
 # ---- Start at sign-in ----
