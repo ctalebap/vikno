@@ -40,13 +40,58 @@ the fraction of the quota window that has elapsed. The **Dashboard** tab
 previews the layout and configures weather and Codex. It uses the device
 location and time zone from **Display → Clock & night mode**.
 
-The existing SmallTV tray helper can keep sending Claude readings to
-`/api/usage` and Codex readings to `/api/usage2`. For a separate Codex sender,
+The Windows tray app in `tools/metertray.py` sends Claude, Codex, and
+planner readings. For a separate Codex sender,
 install `httpx`, sign in to the Codex CLI, and run
 `python tools/codexmeter.py --push-to <clock-address>`. The weather source can
 use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
 
-Build the focused ESP8266 image with `pio run -e smalltv_dashboard`. It keeps
+### Windows tray app
+
+Install the tray requirements in a Python environment that can import the
+Clawdmeter helper, then run the tray from this checkout. Keep both CLIs signed in.
+
+```powershell
+python -m pip install -r tools/requirements-tray.txt
+python tools/metertray.py --clock smalltv.local --claude-helper 'C:\path\to\clawdmeter-daemon'
+```
+
+For Task Scheduler, use that environment's `pythonw.exe`, set **Start in** to
+this checkout, and start the arguments with `"tools/metertray.py"`. Use an
+absolute path for `--claude-helper` and for `--claude-bin` when supplied.
+
+**Tray bars** selects the five-hour window, weekly window, or whichever has
+higher usage. Yellow marks usage above pace, and the white weekly tick marks
+elapsed time when usage is below pace. **Edit calendars** opens
+`%USERPROFILE%\.smalltv-calendars.txt`. Save one private iCalendar feed per line,
+optionally preceded by your attendee email, then select **Refresh all**.
+The 06:00–midnight strip shows busy time in blue and tentative or free events
+in dashed orange. All-day events are excluded. The tray uses the clock's
+location and time zone for outdoor windows and leaves a five-minute buffer
+before busy events.
+If switching from the standalone helpers, stop them so the combined tray app
+is the only sender.
+
+### Build and deploy the dashboard
+
+From PowerShell, use the tray Python environment, Node.js, and PlatformIO.
+
+```powershell
+.\tools\build-dashboard.ps1
+.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv -CheckOnly
+.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv
+```
+
+Pass `-Python` and `-PlatformIO` to the build command when those executables
+are outside PATH. The build checks the tray imports, updates the generated
+web UI, runs its mode and calendar checks, and records the image checksum.
+Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
+to the device hostname shown in its settings. The deploy command checks the
+image, device, and tray task. It uploads the image, waits for the reboot,
+restarts **SmallTV Usage Tray**, and waits for a planner update. Use
+`-TrayTask` if you chose another task name.
+
+The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
 the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
 brightness. It leaves out the stock ticker, plane radar, theme clocks, Home
 Assistant, notification overlays and rain radar. Its firmware is in

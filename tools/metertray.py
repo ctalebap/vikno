@@ -1,0 +1,253 @@
+"""One notification-area icon for the Claude and Codex SmallTV feeds."""
+
+import argparse
+import importlib
+import json
+import logging
+from logging.handlers import RotatingFileHandler
+import os
+from pathlib import Path
+import sys
+import threading
+import time
+import webbrowser
+
+import httpx
+from PIL import Image, ImageDraw
+from pystray import Icon, Menu, MenuItem
+
+import codexmeter
+from dayplanner import Planner, open_feeds
+
+
+log = logging.getLogger(__name__)
+WINDOWS = (("5h", "s", "sr", 5 * 60), ("7d", "w", "wr", 7 * 24 * 60))
+BAR_MODES = (("5h", "Five-hour"), ("7d", "Weekly"), ("highest", "Higher usage"))
+PREFERENCES = Path.home() / ".smalltv-meters.json"
+
+
+def load_bar_mode():
+    try:
+        mode = json.loads(PREFERENCES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "highest"
+    return mode if any(mode == value for value, _ in BAR_MODES) else "highest"
+
+
+def save_bar_mode(mode):
+    temporary = PREFERENCES.with_suffix(".tmp")
+    try:
+        temporary.write_text(json.dumps(mode) + "\n", encoding="utf-8")
+        temporary.replace(PREFERENCES)
+    except OSError as exc:
+        log.warning("Could not save the tray bar mode (%s)", type(exc).__name__)
+
+
+def reset_text(minutes):
+    days, minutes = divmod(minutes, 1440)
+    hours, minutes = divmod(minutes, 60)
+    parts = [f"{value}{unit}" for value, unit in
+             ((days, "d"), (hours, "h"), (minutes, "m")) if value]
+    return " ".join(parts) or "now"
+
+
+class Meter:
+    def __init__(self, name, endpoint, read):
+        self.name = name
+        self.endpoint = endpoint
+        self.read = read
+        self.refresh = threading.Event()
+        self.snapshot = (None, 0, "Waiting for data")
+
+    def run(self, stop, update_menu):
+        with httpx.Client(timeout=8, trust_env=False) as client:
+            while not stop.is_set():
+                self.refresh.clear()
+                payload, sampled_at, _ = self.snapshot
+                status = ""
+                try:
+                    reading = self.read()
+                    if not reading or not reading.get("ok"):
+                        raise RuntimeError("Usage unavailable")
+                    payload, sampled_at = reading, time.monotonic()
+                except Exception as exc:
+                    status = "Last reading" if payload else "Usage unavailable"
+                    log.warning("%s read failed (%s)", self.name, type(exc).__name__)
+                else:
+                    if stop.is_set():
+                        break
+                    try:
+                        response = client.post(self.endpoint, json=payload)
+                        response.raise_for_status()
+                    except httpx.HTTPError as exc:
+                        status = "Clock unreachable"
+                        log.warning("%s clock push failed (%s)", self.name, type(exc).__name__)
+                    else:
+                        log.info("%s updated", self.name)
+                self.snapshot = (payload, sampled_at, status)
+                if not stop.is_set():
+                    update_menu()
+                    self.refresh.wait(60)
+
+    def summary(self, *, detail):
+        payload, sampled_at, status = self.snapshot
+        if payload is None:
+            return f"{self.name}: {status}"
+        age = int((time.monotonic() - sampled_at) / 60)
+        windows = []
+        for label, usage, reset, _ in WINDOWS:
+            if payload[usage] >= 0:
+                entry = f"{label} {payload[usage]}% used"
+                if detail:
+                    entry += f" (resets in {reset_text(max(0, payload[reset] - age))})"
+                windows.append(entry)
+        line = f"{self.name}: " + " | ".join(windows)
+        return f"{line} [{status}]" if status and detail else line
+
+    def icon_amounts(self, mode):
+        payload, sampled_at, _ = self.snapshot
+        if payload is None:
+            return None
+        age = int((time.monotonic() - sampled_at) / 60)
+        windows = []
+        for label, usage, reset, duration in WINDOWS:
+            if (mode == "highest" or mode == label) and payload[usage] >= 0:
+                remaining = min(duration, max(0, payload[reset] - age))
+                budget = 100 * (duration - remaining) / duration
+                windows.append((payload[usage], budget, label))
+        # Keep the highest-used window. For a tie, show the tighter time budget.
+        return max(windows, key=lambda window: (window[0], -window[1]), default=None)
+
+
+def make_icon(claude=None, codex=None):
+    image = Image.new("RGBA", (64, 64))
+    draw = ImageDraw.Draw(image)
+    left, width, height = 2, 60, 30
+    for y, amounts, color in ((0, claude, "#ef9b73"), (34, codex, "#45d5b3")):
+        bottom = y + height - 1
+        draw.rectangle((left, y, left + width - 1, bottom), fill="#565f69")
+        if amounts is None:
+            continue
+        used, budget, window = amounts
+        filled = int(width * min(100, used) / 100 + 0.5)
+        pace = int(width * budget / 100 + 0.5)
+        on_pace = min(filled, pace)
+        if on_pace:
+            draw.rectangle((left, y, left + on_pace - 1, bottom), fill=color)
+        if filled > on_pace:
+            draw.rectangle((left + on_pace, y, left + filled - 1, bottom), fill="#ffff00")
+        elif window == "7d" and filled < pace:
+            # Four source pixels keep the tick visible at 16 px tray size.
+            tick_width = min(4, width - filled)
+            tick_x = left + max(filled, min(pace - tick_width // 2, width - tick_width))
+            draw.rectangle((tick_x, y + 9, tick_x + tick_width - 1, y + 20), fill="#bfc1c3")
+    return image
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--clock", required=True, help="Clock hostname or IP address")
+    parser.add_argument("--claude-helper", required=True, type=Path,
+                        help="Directory containing clawdmeter_daemon.py")
+    parser.add_argument("--claude-bin", type=Path,
+                        help="Directory containing the native Claude Code executable")
+    args = parser.parse_args()
+
+    if args.claude_bin:
+        os.environ["PATH"] = str(args.claude_bin.resolve()) + os.pathsep + os.environ.get("PATH", "")
+    sys.path.insert(0, str(args.claude_helper.resolve()))
+    claude = importlib.import_module("clawdmeter_daemon")
+    executable = codexmeter.find_codex()
+    if not executable:
+        parser.error("Codex CLI was not found")
+    codex = codexmeter.CodexAppServer(executable)
+    base = f"http://{args.clock}"
+    planner = Planner(base)
+
+    def read_claude():
+        if claude.do_poll():
+            return claude.state.get_payload()
+        return None
+
+    meters = (
+        Meter("Claude Code", base + "/api/usage", read_claude),
+        Meter("Codex", base + codexmeter.PUSH_PATH, lambda: codexmeter.build_payload(codex.rate_limits())),
+    )
+    stop = threading.Event()
+    update_lock = threading.Lock()
+    workers = []
+    bar_mode = load_bar_mode()
+
+    def refresh_both(_icon, _item):
+        planner.refresh.set()
+        for meter in meters:
+            meter.refresh.set()
+
+    def quit_tray(icon, _item):
+        stop.set()
+        refresh_both(icon, _item)
+        icon.stop()
+
+    def menu_summary(meter):
+        return MenuItem(lambda _: meter.summary(detail=True), None, enabled=False)
+
+    def bar_mode_item(value, label):
+        def select(_icon, _item):
+            nonlocal bar_mode
+            bar_mode = value
+            save_bar_mode(value)
+            update_menu()
+
+        return MenuItem(label, select, checked=lambda _: bar_mode == value, radio=True)
+
+    menu = Menu(
+        *(menu_summary(meter) for meter in meters),
+        Menu.SEPARATOR,
+        MenuItem("Tray bars", Menu(*(bar_mode_item(value, label) for value, label in BAR_MODES))),
+        MenuItem(lambda _: planner.summary, None, enabled=False),
+        MenuItem("Edit calendars", lambda: open_feeds()),
+        MenuItem("Refresh all", refresh_both, default=True),
+        MenuItem("Open clock settings", lambda: webbrowser.open(base)),
+        MenuItem("Quit", quit_tray),
+    )
+    icon = Icon("smalltv-meters", make_icon(), "SmallTV usage meters", menu)
+    icon_values = (None, None)
+
+    def update_menu():
+        nonlocal icon_values
+        with update_lock:
+            if not stop.is_set():
+                values = tuple(meter.icon_amounts(bar_mode) for meter in meters)
+                if values != icon_values:
+                    icon.icon = make_icon(*values)
+                    icon_values = values
+                icon.title = "\n".join(meter.summary(detail=False) for meter in meters)
+                icon.update_menu()
+
+    def start_workers(tray):
+        if stop.is_set():
+            return
+        tray.visible = True
+        planning = threading.Thread(target=planner.run, args=(stop, update_menu), name="Day planner", daemon=True)
+        planning.start()
+        for meter in meters:
+            worker = threading.Thread(target=meter.run, args=(stop, update_menu), name=meter.name)
+            worker.start()
+            workers.append(worker)
+
+    handler = RotatingFileHandler(Path.home() / ".smalltv-meters.log", maxBytes=200_000, backupCount=1)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    logging.basicConfig(handlers=[handler], level=logging.WARNING)
+    log.setLevel(logging.INFO)
+    try:
+        icon.run(setup=start_workers)
+    finally:
+        stop.set()
+        refresh_both(icon, None)
+        for worker in workers:
+            worker.join()
+        codex.stop()
+
+
+if __name__ == "__main__":
+    main()

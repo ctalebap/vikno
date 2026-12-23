@@ -1,0 +1,7 @@
+httpx
+Pillow
+pystray
+zeroconf
+icalendar
+recurring-ical-events
+tzdata
