@@ -1184,7 +1184,8 @@ function mdrawAll(c,st,cfg){
   c.save();c.fillStyle=kind==='w'?'#8edca8':kind==='s'?MC.amber:'#75baff';
   c.font='16px sans-serif';c.textBaseline='middle';c.fillText(symbol,182,centerY);
   if(kind==='d'){c.strokeStyle=c.fillStyle;c.beginPath();c.moveTo(183,centerY+9);c.lineTo(200,centerY-9);c.stroke()}
-  mtxt(c,plan.slice(width+1),204,centerY-10,2,c.fillStyle);c.restore();
+  var countdown=plan.slice(width+1);
+  mtxt(c,countdown,240-12*countdown.length,centerY-10,2,c.fillStyle);c.restore();
  }
  if(wxOn){
   if(w.showHumidity&&wx.hum>=0&&wx.hum<=100) mtxt(c,wx.hum+'%',132,2,2,MC.dim);

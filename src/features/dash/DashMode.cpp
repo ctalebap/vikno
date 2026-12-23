@@ -223,7 +223,9 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     g.drawLine(191, centerY + 7, 188, centerY + 9, color);
     g.drawLine(188, centerY + 9, 186, centerY + 7, color);
   }
-  text(g, 204, centerY - 10, 2, color, data + planSlots + 1, 3);
+  const char* countdown = data + planSlots + 1;
+  int length = strlen(countdown);
+  text(g, 240 - 12 * length, centerY - 10, 2, color, countdown, length, 3);
 }
 
 static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
