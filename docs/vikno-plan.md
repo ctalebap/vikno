@@ -42,6 +42,7 @@ gap for a walk.
 3. Make accounts optional, with layouts for zero to three. Built on
    `vikno/optional-accounts`: Claude and Codex keep their endpoints, and
    `/api/usage3` takes any other service with a name and a colour.
+   Running on the clock since 2026-12-23; a test third account worked.
 4. Redraw only what changed, so the minute update cannot flash.
 5. Simplify installation, and keep the clock useful without a PC.
 6. Prepare the public repository: README with photos, credits, firmware
