@@ -173,6 +173,14 @@ jobs:
       - name: Test mode of a save
         run: sh tests/mode/run.sh
 
+      # The dashboard-only build: always the dashboard, its own settings page,
+      # and the day planner of the tray app.
+      - name: Test dashboard
+        run: |
+          pip install -r tools/requirements-tray.txt
+          sh tests/dashboard/run.sh
+          PYSTRAY_BACKEND=dummy python3 tests/dashboard/test_dayplanner.py
+
       # The rain frame set: frames named by their radar time, incremental
       # polls, and a set that stays consistent through failed downloads,
       # failed writes, reboots and location changes.

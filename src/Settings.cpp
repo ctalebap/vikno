@@ -883,6 +883,9 @@ void settingsApplyJson(Settings& s, JsonObjectConst root) {
            : m.equalsIgnoreCase("stocks")   ? MODE_STOCKS
            : s.mode;   // empty or unknown: a save that names no mode keeps the stored one
   }
+#if DASHBOARD_ONLY
+  s.mode = MODE_ALL;   // also corrects settings stored or exported by another build
+#endif
   if (root["themeId"].is<const char*>()) {
     String id = root["themeId"].as<String>();
     bool valid = id.length() <= 48;

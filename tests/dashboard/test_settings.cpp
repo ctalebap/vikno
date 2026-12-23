@@ -1,0 +1,73 @@
+// Settings of the dashboard-only build (DASHBOARD_ONLY): the device always
+// shows the dashboard, and settings of older dashboard builds still load.
+// Built like tests/mode/test_settings.cpp, see tests/dashboard/run.sh.
+#include <ESP8266WiFi.h>
+#include <LittleFS.h>
+#include "Settings.h"
+#include <ArduinoJson.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+
+FSClass LittleFS;
+EspClass ESP;
+
+static int g_failed = 0, g_checks = 0;
+#define CHECK(cond, ...)                                                   \
+  do {                                                                     \
+    g_checks++;                                                            \
+    if (!(cond)) {                                                         \
+      g_failed++;                                                          \
+      printf("FAIL %s:%d: %s  ", __FILE__, __LINE__, #cond);               \
+      printf(__VA_ARGS__);                                                 \
+      printf("\n");                                                        \
+    }                                                                      \
+  } while (0)
+
+static void apply(Settings& s, const char* json) {
+  JsonDocument doc;
+  if (deserializeJson(doc, json)) { printf("bad test json: %s\n", json); g_failed++; return; }
+  settingsApplyJson(s, doc.as<JsonObjectConst>());
+}
+
+static void testAlwaysTheDashboard() {
+  Settings s;
+  s.setDefaults();
+  CHECK(s.mode == MODE_ALL, "a new device starts on the dashboard");
+  for (const char* json : {R"({"mode":"stocks"})", R"({"mode":"carousel"})", R"({"mode":""})", R"({"brightness":40})"}) {
+    s.mode = MODE_STOCKS;
+    apply(s, json);
+    CHECK(s.mode == MODE_ALL, "%s", json);
+  }
+}
+
+static void testDashboardImport() {
+  Settings s;
+  s.setDefaults();
+  apply(s, R"({"mode":"all","carouselCodex":true,"codex":{"pollSec":45},
+    "clock":{"tz":"Europe/Berlin"},
+    "weather":{"lat":52.5,"lon":13.4,"source":"direct","webhookUrl":"http://example.test/","unitsF":true}})");
+  CHECK(s.carouselCodex && !s.carouselAll, "old display settings migrate");
+  CHECK(s.codex.pollSec == 45 && s.weather.unitsF, "Codex and weather settings migrate");
+  CHECK(fabsf(s.clock.lat - 52.5f) < 0.0001f && fabsf(s.clock.lon - 13.4f) < 0.0001f,
+        "old weather location becomes device location (got %f, %f)", s.clock.lat, s.clock.lon);
+  CHECK(!s.weather.webhookUrl.length(), "old direct mode ignores a stored relay URL");
+
+  JsonDocument exportDoc;
+  settingsToJson(s, exportDoc.to<JsonObject>(), false);
+  Settings restored;
+  restored.setDefaults();
+  settingsApplyJson(restored, exportDoc.as<JsonObjectConst>());
+  CHECK(restored.mode == MODE_ALL && restored.codex.pollSec == 45, "dashboard settings round-trip");
+  CHECK(fabsf(restored.clock.lat - 52.5f) < 0.0001f && fabsf(restored.clock.lon - 13.4f) < 0.0001f,
+        "device coordinates round-trip (got %f, %f)", restored.clock.lat, restored.clock.lon);
+  apply(restored, R"({"clock":{"lat":0,"lon":0},"weather":{"lat":1,"lon":2}})");
+  CHECK(restored.clock.lat == 0 && restored.clock.lon == 0, "explicit cleared location wins");
+}
+
+int main() {
+  testAlwaysTheDashboard();
+  testDashboardImport();
+  printf("%d checks, %d failed\n", g_checks, g_failed);
+  return g_failed ? 1 : 0;
+}

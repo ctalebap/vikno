@@ -21,14 +21,13 @@ gap for a walk.
 - Claude and Codex become optional. The layout should also allow a third
   account, such as Google Antigravity, or another service.
 - Smaller preferences stay: location, 12/24-hour time, Celsius/Fahrenheit.
-- Settings that do nothing in this build leave the web page.
+- Settings that do nothing in this build leave the web page. The dashboard has
+  its own page file, and upstream's page stays untouched for easier merges.
 
 ## Proposed, not yet confirmed
 
 - Publish from a new GitHub fork of `giovi321/smalltv-mod`, and keep the
   current development repository private.
-- Give the dashboard its own settings page file, leaving upstream's page
-  untouched so later merges stay small.
 - Send up to three generic usage entries (name, colour, usage, reset time) from
   the tray, so that adding a service does not need new firmware.
 - Treat Antigravity as experimental. No official quota API for other apps was
@@ -38,7 +37,8 @@ gap for a walk.
 
 1. Merge upstream 3.24.0. Done on `vikno/merge-3.24.0` and
    running on the clock since 2026-12-23.
-2. Build the simplified settings page and always start on the dashboard.
+2. Build the simplified settings page and always start on the dashboard. Built
+   on `vikno/settings-page`.
 3. Make accounts optional, with layouts for zero to three.
 4. Redraw only what changed, so the minute update cannot flash.
 5. Simplify installation, and keep the clock useful without a PC.

@@ -61,7 +61,6 @@ small.hint{display:block;color:var(--mut);margin-top:4px;font-size:12px}
  <button data-t="display" class="active">Display</button>
  <button data-t="ticker">Ticker</button>
  <button data-t="usage">Clawdmeter</button>
- <button data-t="dashboard">Dashboard</button>
  <button data-t="radar">Radar</button>
  <button data-t="rain">Rain</button>
  <button data-t="calendar">Calendar</button>
@@ -123,8 +122,6 @@ small.hint{display:block;color:var(--mut);margin-top:4px;font-size:12px}
    <select id="mode" onchange="modeChanged()">
     <option value="stocks">Ticker</option>
     <option value="usage">Clawdmeter</option>
-    <option value="codex">Codex usage</option>
-    <option value="all">Dashboard</option>
     <option value="radar">Radar</option>
     <option value="rain">Rain</option>
     <option value="calendar">Calendar</option>
@@ -136,8 +133,6 @@ small.hint{display:block;color:var(--mut);margin-top:4px;font-size:12px}
     <label>Switch mode every (s)</label><input id="carouselSec" type="number" min="5" max="3600">
     <div class="chk"><input id="carouselTicker" type="checkbox"><label>Ticker</label></div>
     <div class="chk"><input id="carouselUsage" type="checkbox"><label>Clawdmeter</label></div>
-    <div class="chk"><input id="carouselCodex" type="checkbox"><label>Codex usage</label></div>
-    <div class="chk"><input id="carouselAll" type="checkbox"><label>Dashboard</label></div>
     <div class="chk"><input id="carouselRadar" type="checkbox"><label>Radar</label></div>
     <div class="chk"><input id="carouselRain" type="checkbox"><label>Rain</label></div>
     <div class="chk"><input id="carouselCalendar" type="checkbox"><label>Calendar</label></div>
@@ -319,28 +314,6 @@ small.hint{display:block;color:var(--mut);margin-top:4px;font-size:12px}
    <div class="chk"><input id="usageHide5h" type="checkbox"><label>Hide the 5-hour usage card</label></div>
    <small class="hint">For plans without a 5-hour limit. The screen then shows only the 7-day card, and the idle animation's mood follows the 7-day figure.</small>
    <small class="hint"><b>Pull:</b> set the Usage URL to the daemon. <b>Push:</b> leave it blank and run the daemon with <code>--push-to &lt;hostname&gt;.local</code> (for networks where the device cannot reach the PC). Running several SmallTVs? Give each a unique hostname in the WiFi tab so every PC pushes to its own device.</small>
-  </div>
- </section>
-
- <section id="dashboard" class="tab">
-  <div class="card"><h2>Dashboard preview</h2>
-   <canvas id="accountPreview" width="240" height="240" style="width:min(100%,240px);image-rendering:pixelated"></canvas>
-   <div id="accountWeatherStatus" class="muted"></div>
-  </div>
-  <div class="card"><h2>Codex usage</h2>
-   <label>Usage helper URL</label><input id="codexUrl" type="url" placeholder="http://192.168.1.10:8788/">
-   <label>Refresh data (s)</label><input id="codexPollSec" type="number" min="10" max="3600">
-   <small class="hint">Leave the URL empty if the Windows tray helper pushes readings to the clock.</small>
-  </div>
-  <div class="card"><h2>Clock and weather</h2>
-   <div class="chk"><input id="dash24h" type="checkbox"><label>24-hour time</label></div>
-   <div class="chk"><input id="dashWeather" type="checkbox"><label>Show weather</label></div>
-   <div class="chk"><input id="dashHumidity" type="checkbox"><label>Show humidity</label></div>
-   <div class="chk"><input id="dashFahrenheit" type="checkbox"><label>Fahrenheit</label></div>
-   <label>City label</label><input id="dashCity" type="text" maxlength="10">
-   <label>Weather relay URL</label><input id="dashWebhook" type="url">
-   <label>Fetch weather every (minutes)</label><input id="dashWeatherMinutes" type="number" min="5" max="360">
-   <small class="hint">Set the time zone and coordinates under Display → Clock &amp; night mode. Leave the relay URL empty to use Open-Meteo directly.</small>
   </div>
  </section>
 
@@ -676,8 +649,8 @@ var TZMAP={
 function fillTz(){var s=$('tz');if(!s)return;var keys=Object.keys(TZMAP).filter(function(k){return k!==''});
  keys.sort();s.innerHTML='<option value="">UTC</option>'+keys.map(function(k){return '<option value="'+k+'">'+k+'</option>'}).join('');}
 
-var MODEOPT={ticker:'stocks',usage:'usage',codex:'codex',dashboard:'all',radar:'radar',rain:'rain',calendar:'calendar',ha:'ha',theme:'theme'};
-var CAROPT={ticker:'carouselTicker',usage:'carouselUsage',codex:'carouselCodex',dashboard:'carouselAll',radar:'carouselRadar',rain:'carouselRain',calendar:'carouselCalendar',ha:'carouselHa',theme:'carouselTheme'};
+var MODEOPT={ticker:'stocks',usage:'usage',radar:'radar',rain:'rain',calendar:'calendar',ha:'ha',theme:'theme'};
+var CAROPT={ticker:'carouselTicker',usage:'carouselUsage',radar:'carouselRadar',rain:'carouselRain',calendar:'carouselCalendar',ha:'carouselHa',theme:'carouselTheme'};
 function hideFeat(name){
  var b=document.querySelector('nav button[data-t="'+name+'"]'); if(b)b.remove();
  var sec=$(name); if(sec)sec.remove();
@@ -700,7 +673,7 @@ function setGain(id,lab,v){var n=(v!=null?v:100);sv(id,n);var e=$(lab);if(e)e.te
 function resetColors(){setGain('rGain','rgVal',100);setGain('gGain','ggVal',100);setGain('bGain','bgVal',100);
  toast('Gains reset — press Save settings to apply')}
 function loadConfig(){return j('/api/config').then(function(c){C=c;
- var f=c.features||{}; ['ticker','usage','codex','dashboard','radar','rain','calendar','ha'].forEach(function(k){if(f[k]===false)hideFeat(k)});
+ var f=c.features||{}; ['ticker','usage','radar','rain','calendar','ha'].forEach(function(k){if(f[k]===false)hideFeat(k)});
  // WireGuard is only built for the chips with room for it; drop the card otherwise
  if(f.theme!==true){hideFeat('theme');var tc=$('themeCard');if(tc)tc.remove()}else{loadThemes()}
  if(f.wireguard===false){var wc=$('wgCard'); if(wc)wc.remove()}
@@ -746,13 +719,6 @@ function loadConfig(){return j('/api/config').then(function(c){C=c;
  sv('carouselSec',c.carouselSec||30);
  sc('carouselTicker',c.carouselTicker!==false); sc('carouselUsage',c.carouselUsage!==false); sc('carouselRadar',c.carouselRadar!==false); sc('carouselRain',c.carouselRain===true); sc('carouselCalendar',c.carouselCalendar===true);
  sc('carouselHa',c.carouselHa!==false); sc('carouselTheme',c.carouselTheme===true);
- sc('carouselCodex',c.carouselCodex===true); sc('carouselAll',c.carouselAll===true);
- var codex=c.codex||{}, wx=c.weather||{};
- sv('codexUrl',codex.usageUrl); sv('codexPollSec',codex.pollSec||60);
- sc('dash24h',wx.format24h!==false); sc('dashWeather',wx.enabled!==false);
- sc('dashHumidity',wx.showHumidity!==false); sc('dashFahrenheit',!!wx.unitsF);
- sv('dashCity',wx.city); sv('dashWebhook',wx.webhookUrl);
- sv('dashWeatherMinutes',Math.round((wx.pollSec||900)/60));
  // HA / MQTT slice
  var h=c.ha||{};
  sv('haBrokerHost',h.brokerHost); sv('haBrokerPort',h.brokerPort||1883);
@@ -953,12 +919,6 @@ function collect(){
  }
  // usage slice
  if($('usage')) o.usage={usageUrl:gv('usageUrl'), pollSec:parseInt(gv('usagePollSec'))||0, hide5h:gc('usageHide5h')};
- if($('dashboard')){
-  o.codex={usageUrl:gv('codexUrl'),pollSec:numIn(gv('codexPollSec'),60,10,3600)};
-  o.weather={format24h:gc('dash24h'),enabled:gc('dashWeather'),showHumidity:gc('dashHumidity'),
-   unitsF:gc('dashFahrenheit'),city:gv('dashCity'),webhookUrl:gv('dashWebhook'),
-   pollSec:60*numIn(gv('dashWeatherMinutes'),15,5,360)};
- }
  // HA / MQTT slice (blank password keeps the stored one, so only send what was typed)
  if($('ha')){var _h={brokerHost:gv('haBrokerHost'),brokerPort:parseInt(gv('haBrokerPort'))||1883,
   brokerUser:gv('haBrokerUser'),dwellSec:parseInt(gv('haDwellSec'))||15};
@@ -1100,144 +1060,10 @@ function themeNote(e){
  if(e==='could not save the selected theme')return 'The selected theme runs, but the setting was not saved. After a restart the earlier setting comes back.';
  return 'Not run: '+String(e).replace(/[<>&"]/g,'');
 }
-var MC={amber:'#ffa500',claude:'#d97757',teal:'#10a37f',green:'#84ff00',dim:'#848284',
- barbg:'#212421',white:'#ffffff',pace:'#a5a2a5',red:'#ff0000',cloud:'#adaead',rain:'#4499ff',rule:'#2a2a28'};
-function mtxt(c,s,x,y,sz,col,heightScale){s=String(s);if(!s.length)return;c.save();c.fillStyle=col;
- c.font=(8*(heightScale||sz))+'px ui-monospace,Consolas,monospace';c.textBaseline='top';
- var w=c.measureText(s).width||1;c.translate(x,y);c.scale((6*sz*s.length)/w,1);c.fillText(s,0,0);c.restore();}
-function mshort(m){if(m<=0)return'now';var d=Math.floor(m/1440),h=Math.floor((m%1440)/60),n=m%60;
- return d>0?(d+'d'+h+'h'):h>0?(h+'h'+(n<10?'0':'')+n+'m'):(n+'m')}
-function micon(c,cx,cy,kind,isDay,scale){var r=9*(scale||1);c.save();
- if(kind===0){c.fillStyle=isDay?MC.amber:'#c6c6c6';c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
-  if(!isDay){c.fillStyle='#000';c.beginPath();c.arc(cx+r/2,cy-r/3,r,0,7);c.fill();}}
- else{c.fillStyle=MC.cloud;[[-5,2,5],[2,-2,7],[9,2,5]].forEach(function(p){c.beginPath();c.arc(cx+p[0],cy+p[1],p[2],0,7);c.fill()});
-  c.fillRect(cx-5,cy+2,14,5);
-  if(kind>=4&&kind<=6){c.strokeStyle=kind===6?'#dfffff':MC.rain;c.lineWidth=2;
-   for(var i=0;i<3;i++){c.beginPath();c.moveTo(cx-6+i*6,cy+9);c.lineTo(cx-8+i*6,cy+15);c.stroke();}}
-  if(kind===7){c.fillStyle='#ffff00';c.beginPath();c.moveTo(cx-2,cy+8);c.lineTo(cx+4,cy+8);c.lineTo(cx-1,cy+16);c.fill();}}
- c.restore();}
-var MDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-
-function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable){
- mtxt(c,label,2,y,2,brand,3);
- var value=available?Math.max(0,Math.min(100,pct)):0;
- var filled=Math.round(62*value/100);
- mtxt(c,available?String(Math.round(value)).padStart(3,' ')+'%':'  --',27,y,3,MC.white);
- var elapsed=windowMinutes-Math.max(0,Math.min(windowMinutes,reset));
- var pace=available?Math.round(62*elapsed/windowMinutes):0;
- var onPace=Math.min(filled,pace);
- c.fillStyle=MC.barbg;c.fillRect(101,y,62,21);
- c.fillStyle=brand;c.fillRect(101,y,onPace,21);
- c.fillStyle='#ff0';c.fillRect(101+onPace,y,filled-onPace,21);
- if(windowMinutes===7*24*60&&filled<pace){
-  var tickWidth=Math.min(2,62-filled);
-  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,62-tickWidth),y+2,tickWidth,17);
- }
- mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,3);
-}
-
-function mtemperature(c,x,value){
- var number=String(Math.sign(value)*Math.round(Math.abs(value))).slice(0,6);
- var scale=number.length<=3?2:1;
- var degreeX=x+41;
- mtxt(c,number,degreeX-2-number.length*6*scale,47,scale,MC.white,2);
- c.strokeStyle=MC.white;c.lineWidth=1;c.beginPath();c.arc(degreeX,50,2,0,2*Math.PI);c.stroke();
-}
-
-function mdrawAll(c,st,cfg){
- var w=cfg.weather||{},wx=st.wx||{},cl=st.claude||{},cx=st.codex||{};
- var wxOn=w.enabled&&wx.valid;
- var parts=st.time?st.time.split(' '):[];
- var clock='--:--';
- if(parts.length===2){
-  var digits=parts[1].split(':'),hour=Number(digits[0]);
-  var h=w.format24h===false?(hour+11)%12+1:hour;
-  clock=String(h).padStart(2,'0')+':'+digits[1];
-  if(w.format24h===false) mtxt(c,hour<12?'AM':'PM',100,39,2,MC.dim,1);
-  var d=new Date(parts.join('T'));
-  if(!Number.isNaN(d.getTime())){
-   var day=String(d.getDate()).padStart(2,'0');
-   var month=d.toLocaleString('en',{month:'short'});
-   mtxt(c,MDAY[d.getDay()]+' '+day+' '+month,2,47,2,MC.white,2);
-  }
- }
- mtxt(c,clock,2,3,4,MC.amber,5);
- var plan=st.plan||'';
- var tomorrow=plan.slice(-1)==='t';
- if(tomorrow)plan=plan.slice(0,-1);
- var width=plan.length>=181?180:120;
- if(plan.length>width&&plan[0]!=='3'){
-  var firstHour=width===180?6:8;
-  var barY=tomorrow?75:66,barHeight=88-barY;
-  var elapsed=tomorrow||hour===undefined?0:((hour-firstHour)*60+Number(digits[1]))/6;
-  if(tomorrow)mtxt(c,'TOMORROW',2,65,2,MC.amber,1);
-  for(var i=0;i<width;i++){
-   var past=i+1<=elapsed;
-   c.fillStyle=plan[i]==='2'?(past?'#384f6d':'#709eda'):(past?'#181b21':'#303743');
-   c.fillRect(2+i,barY,1,barHeight);
-   if(plan[i]==='1'){
-    c.fillStyle=i%4<2?(past?'#7b5840':'#f6b080'):(past?'#441e10':'#883c20');
-    c.fillRect(2+i,barY+3,1,barHeight-6);
-   }
-  }
-  for(var x=0;x<=width;x+=width===180?30:40){
-   var tickHour=firstHour+x/10;
-   if(tickHour===12||tickHour===18){c.fillStyle='#dedadb';c.fillRect(2+x,89,2,9)}
-   else{c.fillStyle=MC.dim;c.fillRect(2+Math.min(x,width-1),93,1,5)}
-  }
-  if(!tomorrow&&hour>=firstHour&&hour<firstHour+width/10){
-   c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),65,2,24);
-  }
- }else mtxt(c,(w.city||'').slice(0,10),2,81,2,MC.dim);
- var kind=plan[width];
- var symbol={w:'🚶',d:'💧',r:'☂',s:'☀',e:'🌧'}[kind];
- if(symbol){
-  var centerY=77;
-  c.save();c.fillStyle=kind==='w'?'#8edca8':kind==='s'?MC.amber:'#75baff';
-  c.font='16px sans-serif';c.textBaseline='middle';c.fillText(symbol,182,centerY);
-  if(kind==='d'){c.strokeStyle=c.fillStyle;c.beginPath();c.moveTo(183,centerY+9);c.lineTo(200,centerY-9);c.stroke()}
-  var countdown=plan.slice(width+1);
-  mtxt(c,countdown,240-12*countdown.length,centerY-10,2,c.fillStyle);c.restore();
- }
- if(wxOn){
-  if(w.showHumidity&&wx.hum>=0&&wx.hum<=100) mtxt(c,wx.hum+'%',132,2,2,MC.dim);
-  micon(c,149,32,wx.kind,wx.isDay,1);
-  mtemperature(c,132,wx.temp);
-  if(wx.next){
-   mtxt(c,wx.isDay?'NIGHT':'DAY',180,2,2,MC.dim);
-   micon(c,210,32,wx.next.kind,!wx.isDay,1);
-   mtemperature(c,192,wx.next.temp);
-  }
- }
- c.fillStyle=MC.rule;c.fillRect(2,100,236,1);c.fillRect(2,169,236,1);
- function meter(y,d,hasSession,brand){
-  var unavailable=d.fresh?'--':d.error?'error':'wait';
-  mrow(c,y,'5h',d.fresh&&hasSession,d.s,d.sr,5*60,brand,unavailable);
-  mrow(c,y+34,'7d',d.fresh,d.w,d.wr,7*24*60,brand,unavailable);
- }
- meter(106,cl,!(cfg.usage&&cfg.usage.hide5h),MC.claude);
- meter(175,cx,cx.s>=0,MC.teal);
-}
-
-
-function showAccountPreview(status){
- var canvas=$('accountPreview'),tab=$('dashboard');
- if(!canvas||!tab.classList.contains('active'))return;
- var context=canvas.getContext('2d');
- context.fillStyle='#000';context.fillRect(0,0,240,240);
- mdrawAll(context,status,C);
- var wx=status.wx||{}, weather=C.weather||{}, clock=C.clock||{};
- $('accountWeatherStatus').textContent=!weather.enabled?'Weather is off':
-  !(clock.lat||clock.lon)?'Set a device location in Display':
-  wx.error?'Last weather fetch failed ('+(wx.stage||'unknown')+')':
-  wx.valid?'':'Waiting for a weather reading';
-}
-
 function showStatus(s){
- showAccountPreview(s);
  $('dot').className='dot'+(s.connected?' ok':'');
  $('hi').textContent=s.mode==='ap'?'setup mode':(s.ip||'');
- var cn=$('clockNow'); if(cn){var ne=!!(C.clock&&(C.clock.nightEnabled||C.clock.sunEnabled))||C.mode==='theme'||C.mode==='all'||(C.mode==='carousel'&&(C.carouselTheme||C.carouselAll))||!!(C.wg&&C.wg.enabled);var ns=s.night?'  · night mode active':(s.nightHeld?'  · night mode waiting for NTP':'');cn.textContent=!ne?'Clock: enable night mode, the sun schedule, a theme clock, Dashboard, or WireGuard to start NTP':('Clock: '+(s.synced?(s.time||'synced')+(s.tz?' ('+s.tz+')':''):'waiting for NTP...')+ns);}
+ var cn=$('clockNow'); if(cn){var ne=!!(C.clock&&(C.clock.nightEnabled||C.clock.sunEnabled))||C.mode==='theme'||!!(C.wg&&C.wg.enabled);var ns=s.night?'  · night mode active':(s.nightHeld?'  · night mode waiting for NTP':'');cn.textContent=!ne?'Clock: enable night mode, the sun schedule, a theme clock, or WireGuard to start NTP':('Clock: '+(s.synced?(s.time||'synced')+(s.tz?' ('+s.tz+')':''):'waiting for NTP...')+ns);}
  var sn=$('sunNow'),st=sunNowText(C.clock,s); if(sn&&st!==null)sn.textContent=st;
  var fw=$('fwVer'); if(fw)fw.textContent=s.fw+' '+s.version;
  // Surface the result of a boot-time GitHub update (ESP8266) once on first load,

@@ -11,7 +11,11 @@
 #endif
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#if DASHBOARD_ONLY
+#include "vikno_html.h"
+#else
 #include "webui.h"
+#endif
 #include "StatusJson.h"
 #include "TlsGate.h"
 #include "Net.h"
@@ -296,7 +300,11 @@ static void handleRoot() {
   if (!requireAuth()) return;
   server.sendHeader("Cache-Control", "no-cache");
   server.sendHeader("Content-Encoding", "gzip");   // WEBUI_HTML_GZ is gzip'd (webui.h is generated)
+#if DASHBOARD_ONLY
+  server.send_P(200, "text/html", (PGM_P)VIKNO_HTML_GZ, VIKNO_HTML_GZ_LEN);
+#else
   server.send_P(200, "text/html", (PGM_P)WEBUI_HTML_GZ, WEBUI_HTML_GZ_LEN);
+#endif
 }
 
 static void handleGetConfig() {

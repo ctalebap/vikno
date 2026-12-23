@@ -37,11 +37,12 @@ the [SmallTV dashboard handoff](docs/dashboard-handoff.md).
 
 The Codex transport and the dashboard started in the [SmallTV-ultra-mod fork](https://github.com/msdxlab/SmallTV-ultra-mod).
 
-Select **Dashboard** in **Display** for the minute clock, current weather,
-next day or night forecast, and both quota feeds. Yellow shows usage above
-the fraction of the quota window that has elapsed. The **Dashboard** tab
-previews the layout and configures weather and Codex. It uses the device
-location and time zone from **Display → Clock & night mode**.
+The `smalltv_dashboard` build always shows one screen: the minute clock,
+current weather, next day or night forecast, the day's calendar, and both quota
+feeds. Yellow shows usage above the fraction of the quota window that has
+elapsed. Its settings page has a live preview; search for your city to set the
+location, the time zone and the weather. The other builds do not include the
+dashboard.
 
 The Windows tray app in `tools/metertray.py` sends Claude, Codex, and
 planner readings. For a separate Codex sender,
@@ -99,7 +100,8 @@ restarts **SmallTV Usage Tray**, and waits for a planner update. Use
 The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
 the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
 brightness. It leaves out the stock ticker, plane radar, theme clocks, Home
-Assistant, notification overlays and rain radar. Its firmware is in
+Assistant, notification overlays, rain radar and the separate calendar screen.
+Its firmware is in
 `.pio/build/smalltv_dashboard/firmware.bin`.
 The System tab identifies it with a `-dashboard` version suffix. GitHub
 self-updates are disabled for this image.

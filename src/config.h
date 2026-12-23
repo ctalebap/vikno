@@ -152,7 +152,15 @@
 #define MODE_CODEX     8
 #define MODE_ALL       9             // clock, weather and both account meters
 #define MODE_CALENDAR 10             // next events of an iCalendar feed or webhook
+// One fixed screen, the account dashboard, with its own settings page.
+#ifndef DASHBOARD_ONLY
+#define DASHBOARD_ONLY 0
+#endif
+#if DASHBOARD_ONLY
+#define DEFAULT_MODE MODE_ALL
+#else
 #define DEFAULT_MODE MODE_STOCKS
+#endif
 #define DEFAULT_CAROUSEL_SEC 30      // per-mode dwell in carousel
 
 // ---------------------------------------------------------------------------
@@ -274,7 +282,7 @@
 #define WITH_USAGE 1
 #endif
 #ifndef WITH_ACCOUNT_DASHBOARD
-#define WITH_ACCOUNT_DASHBOARD WITH_USAGE
+#define WITH_ACCOUNT_DASHBOARD DASHBOARD_ONLY
 #endif
 #ifndef WITH_RADAR
 #define WITH_RADAR 1

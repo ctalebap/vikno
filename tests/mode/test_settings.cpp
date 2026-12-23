@@ -45,8 +45,6 @@ static void testNamesSetTheMode() {
   CHECK(after(MODE_STOCKS, "{\"mode\":\"radar\"}") == MODE_RADAR, "radar");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"rain\"}") == MODE_RAIN, "rain");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"usage\"}") == MODE_USAGE, "usage");
-  CHECK(after(MODE_STOCKS, "{\"mode\":\"codex\"}") == MODE_CODEX, "codex");
-  CHECK(after(MODE_STOCKS, "{\"mode\":\"all\"}") == MODE_ALL, "dashboard");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"ha\"}") == MODE_HA, "ha");
   CHECK(after(MODE_STOCKS, "{\"mode\":\"carousel\"}") == MODE_CAROUSEL, "carousel");
   CHECK(after(MODE_RADAR, "{\"mode\":\"stocks\"}") == MODE_STOCKS, "stocks");
@@ -160,32 +158,6 @@ static void testRainSlice() {
   CHECK(u.rain.windUnit == 3, "wind unit round-trips through export and import");
 }
 
-#if WITH_ACCOUNT_DASHBOARD
-static void testDashboardImport() {
-  Settings s;
-  s.setDefaults();
-  apply(s, R"({"mode":"all","carouselCodex":true,"codex":{"pollSec":45},
-    "clock":{"tz":"Europe/Berlin"},
-    "weather":{"lat":52.5,"lon":13.4,"source":"direct","webhookUrl":"http://example.test/","unitsF":true}})");
-  CHECK(s.mode == MODE_ALL && s.carouselCodex && !s.carouselAll, "old display settings migrate");
-  CHECK(s.codex.pollSec == 45 && s.weather.unitsF, "Codex and weather settings migrate");
-  CHECK(fabsf(s.clock.lat - 52.5f) < 0.0001f && fabsf(s.clock.lon - 13.4f) < 0.0001f,
-        "old weather location becomes device location (got %f, %f)", s.clock.lat, s.clock.lon);
-  CHECK(!s.weather.webhookUrl.length(), "old direct mode ignores a stored relay URL");
-
-  JsonDocument exportDoc;
-  settingsToJson(s, exportDoc.to<JsonObject>(), false);
-  Settings restored;
-  restored.setDefaults();
-  settingsApplyJson(restored, exportDoc.as<JsonObjectConst>());
-  CHECK(restored.mode == MODE_ALL && restored.codex.pollSec == 45, "dashboard settings round-trip");
-  CHECK(fabsf(restored.clock.lat - 52.5f) < 0.0001f && fabsf(restored.clock.lon - 13.4f) < 0.0001f,
-        "device coordinates round-trip (got %f, %f)", restored.clock.lat, restored.clock.lon);
-  apply(restored, R"({"clock":{"lat":0,"lon":0},"weather":{"lat":1,"lon":2}})");
-  CHECK(restored.clock.lat == 0 && restored.clock.lon == 0, "explicit cleared location wins");
-}
-#endif
-
 int main() {
   testNamesSetTheMode();
   testEmptyMode();
@@ -193,9 +165,6 @@ int main() {
   testNoModeOrOtherType();
   testImport();
   testRainSlice();
-#if WITH_ACCOUNT_DASHBOARD
-  testDashboardImport();
-#endif
   printf("%d checks, %d failed\n", g_checks, g_failed);
   return g_failed ? 1 : 0;
 }

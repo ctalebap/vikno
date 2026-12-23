@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vikno</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23ffa500' stroke-width='3'%3E%3Crect x='4' y='4' width='24' height='24' rx='4'/%3E%3Cpath d='M16 4v24M4 16h24'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#0f1113;--card:#181b1f;--field:#0b0d0f;--bd:#2a2f35;--fg:#eceef0;--mut:#9aa3ad;--acc:#ffa500;--red:#ff7b72}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header,main,.savebar>div{max-width:620px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:10px;padding-top:16px;padding-bottom:12px}
+header svg{width:26px;height:26px}
+h1{font-size:19px;margin:0;font-weight:600}
+#hi{margin-left:auto}
+nav{max-width:620px;margin:0 auto 14px;padding:0 16px;display:flex;gap:6px}
+nav button{flex:1;min-height:42px;background:none;border:1px solid var(--bd);border-radius:9px;color:var(--mut);font:inherit;cursor:pointer}
+nav button.active{background:var(--card);color:var(--fg);border-color:var(--acc)}
+main{padding-bottom:90px}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 10px;font-weight:600}
+h3{font-size:14px;margin:18px 0 4px;font-weight:600}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+input:not([type=checkbox]):not([type=range]):not([type=file]),select{width:100%;min-height:42px;padding:8px 10px;background:var(--field);border:1px solid var(--bd);border-radius:8px;color:var(--fg);font:inherit}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=file]{max-width:100%}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}.row>.fit{flex:0 0 auto}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px}
+.chk input{width:19px;height:19px;accent-color:var(--acc);flex:0 0 auto}
+.chk label{margin:0;color:var(--fg);font-size:15px}
+.btn{min-height:42px;background:var(--acc);color:#1c1200;border:0;padding:8px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:#2a3037;color:var(--fg)}
+.btn.danger{background:none;border:1px solid var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.muted,small{color:var(--mut);font-size:13px}
+small{display:block;margin-top:8px}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.kv:last-child{border:0}.kv span:last-child{text-align:right;overflow-wrap:anywhere}
+canvas{display:block;width:240px;height:240px;margin:0 auto;border-radius:10px;background:#000}
+details>summary{cursor:pointer;font-weight:600;min-height:28px}
+table{width:100%;border-collapse:collapse}td{padding:4px}
+.net{padding:10px;border:1px solid var(--bd);border-radius:8px;margin:6px 0;cursor:pointer;display:flex;justify-content:space-between}
+.savebar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);display:none}
+.savebar.show{display:block}
+.savebar>div{display:flex;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:10px}
+.toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);max-width:90%;background:#2a3037;padding:10px 16px;border-radius:9px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<header><svg viewBox="0 0 32 32" fill="none" stroke="#ffa500" stroke-width="3" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="4"/><path d="M16 4v24M4 16h24"/></svg><h1>Vikno</h1><span id="hi" class="muted">Connecting...</span></header>
+<nav>
+ <button data-t="dashboard" class="active">Dashboard</button>
+ <button data-t="wifi">Wi-Fi</button>
+ <button data-t="system">System</button>
+</nav>
+<main>
+
+<section id="dashboard" class="tab active">
+ <div class="card"><canvas id="preview" width="480" height="480" role="img" aria-label="Preview of the screen"></canvas>
+  <small id="previewNote" style="text-align:center">Shows your changes before you save them.</small></div>
+
+ <div class="card"><h2>Location and time</h2>
+  <label for="locQ">Find your city</label>
+  <div class="row"><input id="locQ" type="text" placeholder="City or town" onkeydown="if(event.key==='Enter')placeSearch()">
+   <button class="btn sec fit" onclick="placeSearch()">Search</button></div>
+  <label for="locRes" id="locResLabel" hidden>Pick a result</label>
+  <select id="locRes" onchange="placePick()" hidden></select>
+  <small id="locMsg"></small>
+  <div class="row">
+   <div><label for="tz">Time zone</label><select id="tz"></select></div>
+   <div><label for="timeFormat">Time format</label><select id="timeFormat"><option value="24">24-hour</option><option value="12">12-hour</option></select></div>
+  </div>
+ </div>
+
+ <div class="card"><h2>Weather</h2>
+  <div class="chk"><input id="weatherOn" type="checkbox"><label for="weatherOn">Show weather</label></div>
+  <div class="chk"><input id="humidity" type="checkbox"><label for="humidity">Show humidity</label></div>
+  <label for="units">Temperature</label><select id="units"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select>
+  <small id="weatherState"></small>
+ </div>
+
+ <div class="card"><h2>Calendar and walks</h2>
+  <div class="kv"><span>Your day</span><span id="planState" class="muted">-</span></div>
+  <small>The Windows tray app sends this. Right-click its icon and choose <b>Edit calendars</b> to add calendars. Their links and event details stay on your computer; the clock only receives free and busy times.</small>
+ </div>
+
+ <div class="card"><h2>AI usage</h2>
+  <div class="kv"><span>Claude</span><span id="claudeState" class="muted">-</span></div>
+  <div class="kv"><span>Codex</span><span id="codexState" class="muted">-</span></div>
+  <div class="chk"><input id="claude5h" type="checkbox"><label for="claude5h">Show Claude's 5-hour limit</label></div>
+  <small>The tray app sends these too. Turn off the 5-hour limit if your plan has only a weekly one.</small>
+ </div>
+
+ <div class="card"><h2>Brightness</h2>
+  <label for="brightness">Screen: <span id="brightnessVal"></span>%</label><input id="brightness" type="range" min="0" max="100">
+  <div class="chk"><input id="nightEnabled" type="checkbox"><label for="nightEnabled">Dim at night</label></div>
+  <div id="nightBox">
+   <div class="row"><div><label for="nightStart">From</label><input id="nightStart" type="time"></div>
+    <div><label for="nightEnd">To</label><input id="nightEnd" type="time"></div></div>
+   <label for="nightLevel">At night: <span id="nightLevelVal"></span>% (0 turns the screen off)</label><input id="nightLevel" type="range" min="0" max="100">
+  </div>
+  <div class="chk"><input id="sunEnabled" type="checkbox" onchange="if(this.checked)$('autoBrightness').checked=false"><label for="sunEnabled">Follow sunrise and sunset</label></div>
+  <div id="sunBox">
+   <label for="sunLow">After sunset: <span id="sunLowVal"></span>% (0 turns the screen off)</label><input id="sunLow" type="range" min="0" max="100">
+   <small id="sunNow"></small>
+  </div>
+ </div>
+
+ <details class="card"><summary>Advanced</summary>
+  <h3>Location</h3>
+  <div class="row"><div><label for="locLat">Latitude</label><input id="locLat" type="number" step="0.0001" min="-90" max="90"></div>
+   <div><label for="locLon">Longitude</label><input id="locLon" type="number" step="0.0001" min="-180" max="180"></div></div>
+  <label for="city">Name shown when there is no calendar</label><input id="city" type="text" maxlength="10">
+  <h3>Screen</h3>
+  <label for="rotation">Orientation</label><select id="rotation"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select>
+  <div class="chk"><input id="autoBrightness" type="checkbox" onchange="if(this.checked)$('sunEnabled').checked=false"><label for="autoBrightness">Use the light sensor, if your clock has one</label></div>
+  <div class="chk"><input id="backlightInverted" type="checkbox"><label for="backlightInverted">Reverse the backlight (try this if the screen stays dark)</label></div>
+  <div class="chk"><input id="colorInvert" type="checkbox"><label for="colorInvert">Invert colours</label></div>
+  <label for="colorOrder">Colour order</label><select id="colorOrder"><option value="auto">Default</option><option value="rgb">RGB</option><option value="bgr">BGR (if red and blue are swapped)</option></select>
+  <div class="row">
+   <div><label for="rGain">Red: <span id="rGainVal"></span>%</label><input id="rGain" type="range" min="50" max="150"></div>
+   <div><label for="gGain">Green: <span id="gGainVal"></span>%</label><input id="gGain" type="range" min="50" max="150"></div>
+   <div><label for="bGain">Blue: <span id="bGainVal"></span>%</label><input id="bGain" type="range" min="50" max="150"></div>
+  </div>
+  <h3>Sunrise and sunset fades</h3>
+  <div class="row"><div><label for="sunRise">Sunrise (minutes)</label><input id="sunRise" type="number" min="0" max="120"></div>
+   <div><label for="sunSet">Sunset (minutes)</label><input id="sunSet" type="number" min="0" max="120"></div></div>
+  <label for="sunOverlap">If night dimming is on too</label><select id="sunOverlap"><option value="0">Night dimming wins</option><option value="1">Sunrise and sunset win</option><option value="2">Use the darker one</option></select>
+  <h3>Data sources</h3>
+  <small>Leave the addresses empty when you use the tray app and the built-in weather.</small>
+  <label for="claudeUrl">Claude helper address</label><input id="claudeUrl" type="url" placeholder="http://192.168.1.10:8787/">
+  <label for="codexUrl">Codex helper address</label><input id="codexUrl" type="url" placeholder="http://192.168.1.10:8788/">
+  <label for="relayUrl">Weather relay address</label><input id="relayUrl" type="url">
+  <div class="row"><div><label for="claudePoll">Claude (seconds)</label><input id="claudePoll" type="number" min="10" max="3600"></div>
+   <div><label for="codexPoll">Codex (seconds)</label><input id="codexPoll" type="number" min="10" max="3600"></div>
+   <div><label for="weatherPoll">Weather (minutes)</label><input id="weatherPoll" type="number" min="5" max="360"></div></div>
+ </details>
+</section>
+
+<section id="wifi" class="tab">
+ <div class="card"><h2>Networks</h2>
+  <button class="btn sec" onclick="scan()">Scan for networks</button>
+  <div id="scanList"></div>
+  <table id="wifiTable"></table>
+  <button class="btn sec" onclick="addWifi()">Add another</button>
+  <small>2.4 GHz only, up to four networks. The clock joins the strongest one. Leave a password empty to keep the saved one.</small>
+ </div>
+ <div class="card"><h2>Device name</h2>
+  <input id="hostname" type="text" aria-label="Device name">
+  <small>Opens this page at <b>http://<span id="hostHint"></span>.local</b> on most networks.</small>
+ </div>
+ <div class="card"><h2>Setup hotspot</h2>
+  <label for="apSsid">Name</label><input id="apSsid" type="text">
+  <label for="apPass">Password (at least 8 characters)</label><input id="apPass" type="text" autocomplete="off">
+  <div class="chk"><input id="apOpen" type="checkbox" onchange="apOpenChanged()"><label for="apOpen">No password</label></div>
+  <small>The clock opens this hotspot when it cannot join your Wi-Fi.</small>
+ </div>
+ <button class="btn" onclick="saveWifi()">Save Wi-Fi settings</button>
+ <small>The clock restarts if the network settings changed.</small>
+</section>
+
+<section id="system" class="tab">
+ <div class="card"><h2>Status</h2><div id="statusBox" class="muted">Loading...</div></div>
+ <div class="card"><h2>Update</h2>
+  <input id="fw" type="file" accept=".bin" aria-label="Firmware file">
+  <p><button class="btn" id="upBtn" onclick="upload()">Install firmware</button></p>
+  <div id="upMsg" class="muted" role="status">Choose a firmware.bin file made for this clock.</div>
+ </div>
+ <div class="card"><h2>Backup</h2>
+  <p><button class="btn sec" onclick="location.href='/api/export'">Download settings</button></p>
+  <input id="cfgFile" type="file" accept=".json,application/json" aria-label="Settings file">
+  <p><button class="btn sec" onclick="importCfg()">Restore settings</button></p>
+  <small id="exportHint"></small>
+ </div>
+ <div class="card"><h2>Password</h2>
+  <div id="authState" class="muted"></div>
+  <label for="authUser">Username</label><input id="authUser" type="text" autocomplete="off">
+  <label for="authPass">New password</label><input id="authPass" type="password" autocomplete="new-password">
+  <label for="authPass2">New password again</label><input id="authPass2" type="password" autocomplete="new-password">
+  <p><button class="btn sec" onclick="savePassword()">Save password</button>
+   <button class="btn danger" id="authRemoveBtn" onclick="removePassword()">Remove password</button></p>
+  <small>Protects this page, updates and backups. The tray app can still send its readings.</small>
+ </div>
+ <div class="card"><h2>Restart or reset</h2>
+  <button class="btn sec" onclick="reboot()">Restart</button>
+  <button class="btn danger" onclick="factory()">Erase all settings</button>
+ </div>
+ <small>Vikno <span id="ver"></span>, based on <a href="https://github.com/giovi321/smalltv-mod" target="_blank" rel="noopener" style="color:var(--acc)">smalltv-mod</a>. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--acc)">Open-Meteo.com</a>.</small>
+</section>
+</main>
+<div id="savebar" class="savebar"><div><span>Unsaved changes</span><span><button class="btn sec" onclick="undo()">Undo</button> <button class="btn" id="saveBtn" onclick="save()">Save</button></span></div></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+var C={},S=null,dirty=false;
+function $(id){return document.getElementById(id)}
+function sv(id,v){$(id).value=v!=null?v:''}
+function sc(id,v){$(id).checked=!!v}
+function gv(id){return $(id).value}
+function gc(id){return $(id).checked}
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},3500)}
+function j(url,opt){return fetch(url,opt).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw new Error(d.error||'request failed');return d})})}
+function post(url,body){return j(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+
+// Shared with the upstream page: tools/gzip_webui.py copies these parts in.
+/*@webui var TZMAP={ @@ var MODEOPT=*/
+/*@webui function sunNowText( @@ // sun end*/
+/*@webui function esc( @@ function symHintFor(*/
+/*@webui // wifi networks (up to 4) @@ // symbols*/
+/*@webui // wifi scan @@ // status*/
+/*@webui function crashLine( @@ function clearCrash(*/
+/*@webui function fmtUp( @@ function refreshNow(*/
+
+// preview: keep in step with src/features/dash/DashMode.cpp
+var MC={amber:'#ffa500',claude:'#d97757',teal:'#10a37f',green:'#84ff00',dim:'#848284',
+ barbg:'#212421',white:'#ffffff',pace:'#a5a2a5',red:'#ff0000',cloud:'#adaead',rain:'#4499ff',rule:'#2a2a28'};
+function mtxt(c,s,x,y,sz,col,heightScale){s=String(s);if(!s.length)return;c.save();c.fillStyle=col;
+ c.font=(8*(heightScale||sz))+'px ui-monospace,Consolas,monospace';c.textBaseline='top';
+ var w=c.measureText(s).width||1;c.translate(x,y);c.scale((6*sz*s.length)/w,1);c.fillText(s,0,0);c.restore();}
+function mshort(m){if(m<=0)return'now';var d=Math.floor(m/1440),h=Math.floor((m%1440)/60),n=m%60;
+ return d>0?(d+'d'+h+'h'):h>0?(h+'h'+(n<10?'0':'')+n+'m'):(n+'m')}
+function micon(c,cx,cy,kind,isDay,scale){var r=9*(scale||1);c.save();
+ if(kind===0){c.fillStyle=isDay?MC.amber:'#c6c6c6';c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
+  if(!isDay){c.fillStyle='#000';c.beginPath();c.arc(cx+r/2,cy-r/3,r,0,7);c.fill();}}
+ else{c.fillStyle=MC.cloud;[[-5,2,5],[2,-2,7],[9,2,5]].forEach(function(p){c.beginPath();c.arc(cx+p[0],cy+p[1],p[2],0,7);c.fill()});
+  c.fillRect(cx-5,cy+2,14,5);
+  if(kind>=4&&kind<=6){c.strokeStyle=kind===6?'#dfffff':MC.rain;c.lineWidth=2;
+   for(var i=0;i<3;i++){c.beginPath();c.moveTo(cx-6+i*6,cy+9);c.lineTo(cx-8+i*6,cy+15);c.stroke();}}
+  if(kind===7){c.fillStyle='#ffff00';c.beginPath();c.moveTo(cx-2,cy+8);c.lineTo(cx+4,cy+8);c.lineTo(cx-1,cy+16);c.fill();}}
+ c.restore();}
+var MDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable){
+ mtxt(c,label,2,y,2,brand,3);
+ var value=available?Math.max(0,Math.min(100,pct)):0;
+ var filled=Math.round(62*value/100);
+ mtxt(c,available?String(Math.round(value)).padStart(3,' ')+'%':'  --',27,y,3,MC.white);
+ var elapsed=windowMinutes-Math.max(0,Math.min(windowMinutes,reset));
+ var pace=available?Math.round(62*elapsed/windowMinutes):0;
+ var onPace=Math.min(filled,pace);
+ c.fillStyle=MC.barbg;c.fillRect(101,y,62,21);
+ c.fillStyle=brand;c.fillRect(101,y,onPace,21);
+ c.fillStyle='#ff0';c.fillRect(101+onPace,y,filled-onPace,21);
+ if(windowMinutes===7*24*60&&filled<pace){
+  var tickWidth=Math.min(2,62-filled);
+  c.fillStyle=MC.pace;c.fillRect(101+Math.min(pace,62-tickWidth),y+2,tickWidth,17);
+ }
+ mtxt(c,available?mshort(reset):unavailable,167,y,2,MC.white,3);
+}
+
+function mtemperature(c,x,value){
+ var number=String(Math.sign(value)*Math.round(Math.abs(value))).slice(0,6);
+ var scale=number.length<=3?2:1;
+ var degreeX=x+41;
+ mtxt(c,number,degreeX-2-number.length*6*scale,47,scale,MC.white,2);
+ c.strokeStyle=MC.white;c.lineWidth=1;c.beginPath();c.arc(degreeX,50,2,0,2*Math.PI);c.stroke();
+}
+
+function mdrawAll(c,st,cfg){
+ var w=cfg.weather||{},wx=st.wx||{},cl=st.claude||{},cx=st.codex||{};
+ var wxOn=w.enabled&&wx.valid;
+ var parts=st.time?st.time.split(' '):[];
+ var clock='--:--';
+ if(parts.length===2){
+  var digits=parts[1].split(':'),hour=Number(digits[0]);
+  var h=w.format24h===false?(hour+11)%12+1:hour;
+  clock=String(h).padStart(2,'0')+':'+digits[1];
+  if(w.format24h===false) mtxt(c,hour<12?'AM':'PM',100,39,2,MC.dim,1);
+  var d=new Date(parts.join('T'));
+  if(!Number.isNaN(d.getTime())){
+   var day=String(d.getDate()).padStart(2,'0');
+   var month=d.toLocaleString('en',{month:'short'});
+   mtxt(c,MDAY[d.getDay()]+' '+day+' '+month,2,47,2,MC.white,2);
+  }
+ }
+ mtxt(c,clock,2,3,4,MC.amber,5);
+ var plan=st.plan||'';
+ var tomorrow=plan.slice(-1)==='t';
+ if(tomorrow)plan=plan.slice(0,-1);
+ var width=plan.length>=181?180:120;
+ if(plan.length>width&&plan[0]!=='3'){
+  var firstHour=width===180?6:8;
+  var barY=tomorrow?75:66,barHeight=88-barY;
+  var elapsed=tomorrow||hour===undefined?0:((hour-firstHour)*60+Number(digits[1]))/6;
+  if(tomorrow)mtxt(c,'TOMORROW',2,65,2,MC.amber,1);
+  for(var i=0;i<width;i++){
+   var past=i+1<=elapsed;
+   c.fillStyle=plan[i]==='2'?(past?'#384f6d':'#709eda'):(past?'#181b21':'#303743');
+   c.fillRect(2+i,barY,1,barHeight);
+   if(plan[i]==='1'){
+    c.fillStyle=i%4<2?(past?'#7b5840':'#f6b080'):(past?'#441e10':'#883c20');
+    c.fillRect(2+i,barY+3,1,barHeight-6);
+   }
+  }
+  for(var x=0;x<=width;x+=width===180?30:40){
+   var tickHour=firstHour+x/10;
+   if(tickHour===12||tickHour===18){c.fillStyle='#dedadb';c.fillRect(2+x,89,2,9)}
+   else{c.fillStyle=MC.dim;c.fillRect(2+Math.min(x,width-1),93,1,5)}
+  }
+  if(!tomorrow&&hour>=firstHour&&hour<firstHour+width/10){
+   c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),65,2,24);
+  }
+ }else mtxt(c,(w.city||'').slice(0,10),2,81,2,MC.dim);
+ var kind=plan[width];
+ var symbol={w:'🚶',d:'💧',r:'☂',s:'☀',e:'🌧'}[kind];
+ if(symbol){
+  var centerY=77;
+  c.save();c.fillStyle=kind==='w'?'#8edca8':kind==='s'?MC.amber:'#75baff';
+  c.font='16px sans-serif';c.textBaseline='middle';c.fillText(symbol,182,centerY);
+  if(kind==='d'){c.strokeStyle=c.fillStyle;c.beginPath();c.moveTo(183,centerY+9);c.lineTo(200,centerY-9);c.stroke()}
+  var countdown=plan.slice(width+1);
+  mtxt(c,countdown,240-12*countdown.length,centerY-10,2,c.fillStyle);c.restore();
+ }
+ if(wxOn){
+  if(w.showHumidity&&wx.hum>=0&&wx.hum<=100) mtxt(c,wx.hum+'%',132,2,2,MC.dim);
+  micon(c,149,32,wx.kind,wx.isDay,1);
+  mtemperature(c,132,wx.temp);
+  if(wx.next){
+   mtxt(c,wx.isDay?'NIGHT':'DAY',180,2,2,MC.dim);
+   micon(c,210,32,wx.next.kind,!wx.isDay,1);
+   mtemperature(c,192,wx.next.temp);
+  }
+ }
+ c.fillStyle=MC.rule;c.fillRect(2,100,236,1);c.fillRect(2,169,236,1);
+ function meter(y,d,hasSession,brand){
+  var unavailable=d.fresh?'--':d.error?'error':'wait';
+  mrow(c,y,'5h',d.fresh&&hasSession,d.s,d.sr,5*60,brand,unavailable);
+  mrow(c,y+34,'7d',d.fresh,d.w,d.wr,7*24*60,brand,unavailable);
+ }
+ meter(106,cl,!(cfg.usage&&cfg.usage.hide5h),MC.claude);
+ meter(175,cx,cx.s>=0,MC.teal);
+}
+
+// tabs
+function showTab(name){
+ document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('active',b.dataset.t===name)});
+ document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.id===name)});
+ $('savebar').classList.toggle('show',dirty&&name==='dashboard')}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){showTab(b.dataset.t)}});
+
+// location: a picked place also fills the time zone and the short name
+var PLACES=[],ZONES={'Europe/Kiev':'Europe/Kyiv','Asia/Calcutta':'Asia/Kolkata','Asia/Saigon':'Asia/Ho_Chi_Minh','Asia/Katmandu':'Asia/Kathmandu','America/Buenos_Aires':'America/Argentina/Buenos_Aires'};
+function knownZone(z){z=ZONES[z]||z;return z in TZMAP?z:''}
+function placeSearch(){var q=gv('locQ').trim();if(!q)return;
+ $('locMsg').textContent='Searching...';
+ return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=5&language=en&format=json')
+ .then(function(r){return r.json()}).then(function(d){
+  PLACES=d.results||[];var sel=$('locRes');sel.textContent='';sel.hidden=$('locResLabel').hidden=!PLACES.length;
+  if(!PLACES.length){$('locMsg').textContent='No place found. Try another spelling, or enter coordinates under Advanced.';return}
+  PLACES.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=[p.name,p.admin1,p.country].filter(Boolean).join(', ');sel.appendChild(o)});
+  placePick()})
+ .catch(function(){$('locMsg').textContent='Search needs internet in this browser. You can enter coordinates under Advanced.'})}
+function placePick(){var p=PLACES[+gv('locRes')];if(!p)return;
+ sv('locLat',p.latitude.toFixed(4));sv('locLon',p.longitude.toFixed(4));sv('city',p.name.slice(0,10));
+ var z=knownZone(p.timezone);if(z)sv('tz',z);
+ $('locMsg').textContent=z?'Location and time zone filled in. Save to keep them.':'Location filled in. Check the time zone, then save.';
+ changed()}
+
+// dashboard form
+var RANGES=['brightness','nightLevel','sunLow','rGain','gGain','bGain'];
+function refreshForm(){
+ RANGES.forEach(function(id){$(id+'Val').textContent=gv(id)});
+ $('nightBox').hidden=!gc('nightEnabled');$('sunBox').hidden=!gc('sunEnabled');
+ draw()}
+function changed(){dirty=true;$('savebar').classList.add('show');refreshForm()}
+$('dashboard').addEventListener('input',function(e){if(e.target.id!=='locQ'&&e.target.id!=='locRes')changed()});
+function fill(c){C=c;
+ var w=c.weather||{},k=c.clock||{},u=c.usage||{},x=c.codex||{},d=c.display||{};
+ fillTz();
+ if(k.tz&&!(k.tz in TZMAP)){var o=document.createElement('option');o.value=o.textContent=k.tz;$('tz').appendChild(o)}
+ sv('tz',k.tz||'');sv('locLat',k.lat||'');sv('locLon',k.lon||'');sv('city',w.city);
+ $('locMsg').textContent=k.lat||k.lon?(w.city?'Current place: '+w.city:'A location is set.'):'No location yet. Weather needs one.';
+ sv('timeFormat',w.format24h===false?'12':'24');
+ sc('weatherOn',w.enabled!==false);sc('humidity',w.showHumidity!==false);sv('units',w.unitsF?'F':'C');
+ sv('relayUrl',w.webhookUrl);sv('weatherPoll',Math.round((w.pollSec||900)/60));
+ sc('claude5h',!u.hide5h);sv('claudeUrl',u.usageUrl);sv('claudePoll',u.pollSec||60);
+ sv('codexUrl',x.usageUrl);sv('codexPoll',x.pollSec||60);
+ sv('brightness',c.brightness);sc('autoBrightness',c.autoBrightness);sc('backlightInverted',c.backlightInverted);sv('rotation',c.rotation||0);
+ sc('nightEnabled',k.nightEnabled);sv('nightStart',k.nightStart||'22:00');sv('nightEnd',k.nightEnd||'07:00');sv('nightLevel',k.nightLevel||0);
+ sc('sunEnabled',k.sunEnabled);sv('sunLow',k.sunLow!=null?k.sunLow:5);sv('sunRise',k.sunRise!=null?k.sunRise:60);sv('sunSet',k.sunSet!=null?k.sunSet:60);sv('sunOverlap',k.sunOverlap||0);
+ sv('colorOrder',d.colorOrder||'auto');sc('colorInvert',d.invert);
+ ['rGain','gGain','bGain'].forEach(function(id){sv(id,d[id]!=null?d[id]:100)});
+ dirty=false;$('savebar').classList.remove('show');
+ // A new clock has no time zone: suggest the browser's.
+ if(!k.tz&&!k.lat&&!k.lon){var z=knownZone(Intl.DateTimeFormat().resolvedOptions().timeZone);if(z){sv('tz',z);changed()}}
+ refreshForm()}
+function fillNetwork(c){
+ renderWifi(c.wifi||[]);sv('hostname',c.hostname);$('hostHint').textContent=c.hostname||'';
+ sv('apSsid',c.apSsid);sv('apPass','');$('apPass').placeholder=c.apPassSet?'(unchanged)':'';sc('apOpen',!c.apPassSet);apOpenChanged();
+ authShow(c.auth||{})}
+// Only what this page shows. The device keeps every setting a save leaves out.
+function collect(){
+ var z=gv('tz'),k=C.clock||{};
+ return {brightness:+gv('brightness'),rotation:+gv('rotation'),autoBrightness:gc('autoBrightness'),backlightInverted:gc('backlightInverted'),
+  display:{colorOrder:gv('colorOrder'),invert:gc('colorInvert'),rGain:+gv('rGain'),gGain:+gv('gGain'),bGain:+gv('bGain')},
+  usage:{usageUrl:gv('claudeUrl').trim(),pollSec:numIn(gv('claudePoll'),60,10,3600),hide5h:!gc('claude5h')},
+  codex:{usageUrl:gv('codexUrl').trim(),pollSec:numIn(gv('codexPoll'),60,10,3600)},
+  weather:{enabled:gc('weatherOn'),showHumidity:gc('humidity'),unitsF:gv('units')==='F',format24h:gv('timeFormat')!=='12',
+   city:gv('city').trim(),webhookUrl:gv('relayUrl').trim(),pollSec:60*numIn(gv('weatherPoll'),15,5,360)},
+  clock:{tz:z,tzPosix:z in TZMAP?TZMAP[z]:(k.tz===z&&k.tzPosix)||'UTC0',lat:parseFloat(gv('locLat'))||0,lon:parseFloat(gv('locLon'))||0,
+   nightEnabled:gc('nightEnabled'),nightStart:gv('nightStart')||'22:00',nightEnd:gv('nightEnd')||'07:00',nightLevel:+gv('nightLevel'),
+   sunEnabled:gc('sunEnabled'),sunLow:+gv('sunLow'),sunRise:numIn(gv('sunRise'),60,0,120),sunSet:numIn(gv('sunSet'),60,0,120),sunOverlap:+gv('sunOverlap')}}}
+function save(){$('saveBtn').disabled=true;
+ return post('/api/config',collect()).then(function(){return j('/api/config')}).then(function(c){fill(c);toast('Saved')})
+  .catch(function(e){toast('Not saved: '+e.message)}).then(function(){$('saveBtn').disabled=false;return loadStatus()})}
+function undo(){fill(C)}
+
+// Wi-Fi, saved on its own because it can restart the clock
+function apOpenChanged(){$('apPass').disabled=gc('apOpen');if(gc('apOpen'))sv('apPass','')}
+function collectNetwork(){var o={wifi:collectWifi(),hostname:gv('hostname').trim(),apSsid:gv('apSsid')};
+ if(gc('apOpen'))o.apPass='';else if(gv('apPass'))o.apPass=gv('apPass');
+ return o}
+function saveWifi(){var o=collectNetwork();
+ if(!o.wifi.length){toast('Add at least one network first');return}
+ if(o.apPass&&o.apPass.length<8){toast('The hotspot password needs at least 8 characters');return}
+ return post('/api/config',o).then(function(r){toast(r.reboot?'Saved. The clock is restarting...':'Saved')}).catch(function(e){toast('Not saved: '+e.message)})}
+
+// password
+function authShow(a){var set=!!a.passSet;sv('authUser',a.user||'admin');sv('authPass','');sv('authPass2','');
+ $('authRemoveBtn').hidden=!set;
+ $('authState').textContent=set?'A password is set.':'No password is set. Anyone on your network can open this page.';
+ $('exportHint').textContent=set?'The file contains your Wi-Fi passwords. Keep it private.':'The file leaves out Wi-Fi passwords unless you set a password for this page.'}
+function savePassword(){var p=gv('authPass');
+ if(!p){toast('Type a new password first');return}
+ if(p!==gv('authPass2')){toast('The passwords do not match');return}
+ return post('/api/config',{auth:{user:gv('authUser')||'admin',pass:p}}).then(function(){authShow({passSet:true,user:gv('authUser')});toast('Password saved')}).catch(function(e){toast('Not saved: '+e.message)})}
+function removePassword(){if(!confirm('Remove the password? Anyone on your network will be able to open this page.'))return;
+ return post('/api/config',{auth:{removePass:true}}).then(function(){authShow({user:gv('authUser')});toast('Password removed')}).catch(function(e){toast('Not removed: '+e.message)})}
+
+// maintenance
+function importCfg(){var f=$('cfgFile').files[0];if(!f){toast('Choose a settings file first');return}
+ return f.text().then(function(t){try{t=JSON.parse(t)}catch(e){toast('This is not a settings file');return}
+  if(confirm('Replace the current settings and restart?'))return post('/api/import',t).then(function(){toast('Restored. The clock is restarting...')})}).catch(function(e){toast('Not restored: '+e.message)})}
+function reboot(){if(confirm('Restart the clock?'))post('/api/reboot',{}).then(function(){toast('Restarting...')}).catch(function(e){toast(e.message)})}
+function factory(){if(confirm('Erase all settings, including Wi-Fi, and restart?'))post('/api/factory',{}).then(function(){toast('Erased. Connect to the setup hotspot to start again.')}).catch(function(e){toast(e.message)})}
+function clearCrash(){post('/api/crash/clear',{}).then(loadStatus).catch(function(e){toast(e.message)})}
+function upload(){var f=$('fw').files[0];if(!f){toast('Choose a firmware file first');return}
+ var d=new FormData(),x=new XMLHttpRequest();d.append('firmware',f,f.name);$('upBtn').disabled=true;x.open('POST','/update');
+ x.upload.onprogress=function(e){if(e.lengthComputable)$('upMsg').textContent='Sending... '+Math.round(100*e.loaded/e.total)+'%'};
+ x.onload=function(){$('upBtn').disabled=false;$('upMsg').textContent=x.status===200?'Installed. The clock is restarting; reload this page in a moment.':'Not installed: '+x.responseText};
+ x.onerror=function(){$('upBtn').disabled=false;$('upMsg').textContent='The connection was lost. Check the clock before trying again.'};
+ x.send(d)}
+
+// status
+function toUnit(v,from,to){return v==null||from===to?v:to?v*9/5+32:(v-32)*5/9}
+function draw(){var ctx=$('preview').getContext('2d'),f=collect(),s=Object.assign({},S||{});
+ if(s.wx){var a=!!(C.weather||{}).unitsF,b=f.weather.unitsF;
+  s.wx=Object.assign({},s.wx,{temp:toUnit(s.wx.temp,a,b)});
+  if(s.wx.next)s.wx.next=Object.assign({},s.wx.next,{temp:toUnit(s.wx.next.temp,a,b)})}
+ ctx.setTransform(2,0,0,2,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,240,240);mdrawAll(ctx,s,f)}
+function meterText(d){if(!d||!d.fresh)return d&&d.error?'Helper error':'No data yet';
+ return (d.s>=0?'5-hour '+Math.round(d.s)+'%, ':'')+'weekly '+Math.round(d.w)+'%'}
+function planText(p){if(!p)return 'No data yet. Is the tray app running?';
+ if(p[0]==='3')return 'Connected, but no calendar is available';
+ return p.slice(-1)==='t'?'Connected, showing tomorrow':'Connected, showing today'}
+function kv(k,v){return '<div class="kv"><span>'+k+'</span><span>'+v+'</span></div>'}
+function showStatus(s){S=s;
+ $('hi').textContent=s.mode==='ap'?'Setup mode':s.ip||'';$('ver').textContent=s.version||'';
+ $('claudeState').textContent=meterText(s.claude);$('codexState').textContent=meterText(s.codex);$('planState').textContent=planText(s.plan);
+ var wx=s.wx||{},w=C.weather||{},k=C.clock||{};
+ $('weatherState').textContent=w.enabled===false?'':!(k.lat||k.lon)?'Set your location to see the weather.':wx.error?'The last weather update failed. The clock will try again.':wx.valid?'':'Waiting for the first weather update.';
+ $('sunNow').textContent=sunNowText(k,s)||(k.lat||k.lon?'':'Needs your location.');
+ $('statusBox').innerHTML=kv('Version',esc(s.version))+kv('Wi-Fi',esc(s.ssid||'-')+(s.rssi?' ('+s.rssi+' dBm)':''))+kv('Address',esc(s.ip||'-'))+
+  kv('Clock',esc(s.synced?s.time:'Waiting for internet time'))+kv('Running for',fmtUp(s.uptime))+kv('Free memory',s.heap+' B, largest block '+(s.maxblk||'-')+' B')+kv('Last restart',esc(s.reset||'-'))+
+  (s.wifiFail?kv('Last Wi-Fi failure',esc(s.wifiFail)):'')+
+  (s.lastCrash?kv('Last crash',esc(crashLine(s.lastCrash))+' <button class="btn sec" onclick="clearCrash()">Clear</button>'):'');
+ draw()}
+// The clock answers one request at a time, so the next read waits for the last.
+var timer=0,reading=null;
+function loadStatus(){clearTimeout(timer);if(reading)return reading;
+ var ac=new AbortController(),kill=setTimeout(function(){ac.abort()},8000);
+ reading=j('/api/status',{signal:ac.signal}).then(showStatus).catch(function(){$('hi').textContent='Not responding'}).then(function(){
+  clearTimeout(kill);reading=null;if(!document.hidden)timer=setTimeout(loadStatus,5000)});
+ return reading}
+document.addEventListener('visibilitychange',function(){if(document.hidden)clearTimeout(timer);else loadStatus()});
+function start(){return j('/api/config').then(function(c){fill(c);fillNetwork(c);return loadStatus()}).then(function(){if(S&&S.mode==='ap')showTab('wifi')})
+ .catch(function(e){$('hi').textContent='Could not load settings';toast('Could not load settings: '+e.message);setTimeout(start,5000)})}
+start();
+</script>
+</body></html>

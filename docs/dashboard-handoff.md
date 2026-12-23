@@ -22,8 +22,8 @@ preview, the reboot uptime, and the build artifact to identify a layout revision
 | Location | Responsibility |
 | --- | --- |
 | [DashMode.cpp](../src/features/dash/DashMode.cpp) | On-device header, timeline, outdoor indicator, usage rows, and planner payload validation |
-| [webui.html](../src/webui.html) | Browser dashboard preview and device settings |
-| [webui.h](../src/webui.h) | Generated gzip content served by the device |
+| [vikno.html](../src/vikno.html) | Settings page and browser preview of the dashboard build |
+| [vikno_html.h](../src/vikno_html.h) | Generated gzip content served by the device |
 | [WebPortal.cpp](../src/WebPortal.cpp) | Planner and meter push endpoints, configuration, status, and OTA |
 | [metertray.py](../tools/metertray.py) | Windows tray menu, refresh controls, and push workers |
 | [dayplanner.py](../tools/dayplanner.py) | Calendar parsing and merging, outdoor forecast calculation, and planner payload |
@@ -185,9 +185,16 @@ operations. Prior automatic reviews required approval of specific new commits.
 
 ## Merging upstream
 
+`webui.html` and `webui.h` are upstream's, unchanged: take their version in a
+merge. The dashboard page is `vikno.html`. Its `/*@webui START @@ END*/` lines
+copy shared parts, such as the time zone table, out of `webui.html` when
+`tools/gzip_webui.py` runs, which stops with an error if upstream moved one.
+`DASHBOARD_ONLY` selects that page, fixes the mode, and brings in the account
+dashboard. Other builds no longer contain it.
+
 Since 3.24.0 the web routes are one table, `kRoutes` in `WebPortal.cpp`. Add
-dashboard endpoints there, not with `server.on`. Never hand-merge `webui.h`:
-merge `webui.html`, then run `tools/gzip_webui.py`. On Windows, run the
+dashboard endpoints there, not with `server.on`. Run
+`tools/gzip_webui.py` after a merge. On Windows, run the
 `test_wiring.js` checks on a copy with LF line endings
 (`git -c core.autocrlf=false archive`), because they fail on CRLF sources.
 

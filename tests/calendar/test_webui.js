@@ -82,8 +82,7 @@ assert.match(html, /<option value="calendar">Calendar<\/option>/);
 assert.match(html, /<input id="carouselCalendar" type="checkbox">/);
 assert.match(html, /calendar:'calendar'/);
 assert.match(html, /calendar:'carouselCalendar'/);
-const featureList = /var f=c\.features\|\|\{\}; \[([^\]]+)\]\.forEach/.exec(html);
-assert.ok(featureList?.[1].split(',').includes("'calendar'"), 'Calendar is hidden when compiled out');
+assert.match(html, /\['ticker','usage','radar','rain','calendar','ha'\]\.forEach/);
 assert.match(html, /sc\('carouselCalendar',c\.carouselCalendar===true\)/);
 assert.match(html, /if\(\$\('calendar'\)\)o\.calendar=calCollect\(\);/);
 

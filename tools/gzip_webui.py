@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Regenerate src/webui.h from src/webui.html, and src/rainmap_js.h from
-src/rainmap.js (the rain map builder, served on its own at /rainmap.js).
+"""Regenerate src/webui.h from src/webui.html, src/vikno_html.h from
+src/vikno.html, and src/rainmap_js.h from src/rainmap.js (the rain map
+builder, served on its own at /rainmap.js).
+
+The dashboard page vikno.html reuses parts of the upstream page. A line
+`/*@webui START @@ END*/` in it stands for the text of webui.html from START
+up to END, so those parts have one source.
 
 The web UI ships as a gzip-compressed byte array in PROGMEM and is served with
 `Content-Encoding: gzip` (see handleRoot in src/WebPortal.cpp). src/webui.html
@@ -26,6 +31,9 @@ FILES = [
     ("webui.html", "webui.h", "WEBUI_HTML_GZ",
      "Gzip-compressed single-page config UI, served from PROGMEM with\n"
      "// `Content-Encoding: gzip` by handleRoot in WebPortal.cpp."),
+    ("vikno.html", "vikno_html.h", "VIKNO_HTML_GZ",
+     "Gzip-compressed settings page of the dashboard-only build\n"
+     "// (DASHBOARD_ONLY), served by handleRoot in WebPortal.cpp."),
     ("rainmap.js", "rainmap_js.h", "RAINMAP_JS_GZ",
      "Gzip-compressed rain map builder, served at /rainmap.js by\n"
      "// rainMapWebScript() in features/rain/RainMapWeb.cpp, only on a board with\n"
@@ -47,7 +55,19 @@ static const uint8_t {name}[] PROGMEM = {{
 
 def source(src: str) -> bytes:
     # The repo stores LF; a Windows checkout with core.autocrlf has CRLF.
-    return (ROOT / "src" / src).read_bytes().replace(b"\r\n", b"\n")
+    raw = (ROOT / "src" / src).read_bytes().replace(b"\r\n", b"\n")
+    if src != "vikno.html":
+        return raw
+    page = source("webui.html").decode()
+
+    def shared(match) -> str:
+        first, last = match.group(1), match.group(2)
+        if page.count(first) != 1 or last not in page[page.index(first):]:
+            raise SystemExit(f"webui.html no longer has the shared part {first!r} .. {last!r}")
+        start = page.index(first)
+        return page[start:page.index(last, start)]
+
+    return re.sub(r"/\*@webui (.+?) @@ (.+?)\*/\n", shared, raw.decode()).encode()
 
 
 def unpack_header(path: pathlib.Path) -> bytes:
@@ -87,4 +107,7 @@ def main() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         sys.exit(check())
+    if len(sys.argv) == 3 and sys.argv[1] == "--print":   # the assembled page, for tests
+        sys.stdout.buffer.write(source(sys.argv[2]))
+        sys.exit(0)
     main()

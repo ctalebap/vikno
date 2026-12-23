@@ -3,11 +3,15 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const html=fs.readFileSync(process.env.WEBUI_HTML||'src/webui.html','utf8');
-const start=html.indexOf('var MC={'),end=html.indexOf('function showAccountPreview');
+const zlib=require('node:zlib');
+// The page as shipped: unpacked from the generated header.
+const packed=fs.readFileSync('src/vikno_html.h','utf8').split('PROGMEM = {')[1];
+const html=zlib.gunzipSync(Buffer.from(packed.match(/0x[0-9a-f]{2}/g).map(Number))).toString();
+const script=/<script>([\s\S]*)<\/script>/.exec(html)[1];
+const start=script.indexOf('var MC={'),end=script.indexOf('// tabs');
 assert.ok(start>=0&&end>start);
 const page=vm.createContext({});
-vm.runInContext(html.slice(start,end),page);
+vm.runInContext(script.slice(start,end),page);
 
 function draw(plan,time){
  const rects=[],texts=[];
@@ -43,4 +47,75 @@ assert.equal(draw(strip+'-','2026-12-23 23:59').slot(178)[0].color,'#384f6d');
 assert.equal(draw('2'.repeat(120)+'-','2026-12-23 09:00').slot(9)[0].color,'#384f6d','legacy strip');
 for(const plan of ['','3'.repeat(180)+'-'])
  assert.ok(draw(plan,'2026-12-23 12:00').texts.some(t=>t.s==='Kyiv'));
-console.log('dashboard preview checks passed');
+
+// ---- the form, on a minimal fake page ----
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(new Set(ids).size,ids.length,'ids are unique');
+for(const m of script.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),'no element for '+m[1]);
+for(const m of html.matchAll(/<label for="([^"]+)"/g))assert.ok(ids.includes(m[1]),'label without field '+m[1]);
+assert.doesNotMatch(html,/@webui|carousel|Home Assistant|radar/i,'only dashboard options remain');
+
+function element(id){
+ return {id,value:'',checked:false,textContent:'',innerHTML:'',hidden:false,placeholder:'',style:{},dataset:{},disabled:false,children:[],
+  classList:{set:new Set(),add(c){this.set.add(c)},remove(c){this.set.delete(c)},toggle(c,on){on?this.add(c):this.remove(c)}},
+  addEventListener(type,fn){this[type]=fn},appendChild(c){this.children.push(c)},
+  getContext:()=>new Proxy({measureText:()=>({width:1})},{get:(t,k)=>t[k]||(()=>{}),set:()=>true})};
+}
+function open(config,status,zone='Europe/Kiev'){
+ const els=Object.fromEntries(ids.map(id=>[id,element(id)])),posts=[];
+ const world={console,Promise,Date,Math,JSON,Object,Number,String,parseInt,parseFloat,isNaN,encodeURIComponent,AbortController,
+  setTimeout:()=>0,clearTimeout(){},confirm:()=>true,location:{},
+  Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:zone})})},
+  document:{hidden:false,getElementById:id=>els[id],querySelectorAll:()=>[],createElement:()=>element(''),addEventListener(){}},
+  fetch(url,opt){
+   if(opt&&opt.method==='POST'){posts.push([url,JSON.parse(opt.body)]);return Promise.resolve({ok:true,json:async()=>({ok:true})})}
+   return Promise.resolve({ok:true,json:async()=>JSON.parse(JSON.stringify(url==='/api/config'?config:status))})}};
+ vm.createContext(world);vm.runInContext(script,world);
+ return {els,posts,world};
+}
+const settle=()=>new Promise(r=>setImmediate(()=>setImmediate(()=>setImmediate(r))));
+const config={hostname:'vikno',apSsid:'Setup',apPassSet:true,brightness:9,rotation:2,autoBrightness:false,backlightInverted:true,mode:'all',wifi:[{ssid:'net',passSet:true}],
+ display:{colorOrder:'bgr',invert:true,rGain:90,gGain:100,bGain:110},usage:{usageUrl:'http://a/',pollSec:45,hide5h:true},codex:{usageUrl:'',pollSec:60,hide5h:false},
+ weather:{enabled:true,webhookUrl:'',city:'Kyiv',pollSec:900,unitsF:false,showHumidity:false,format24h:true},
+ clock:{tz:'Europe/Kyiv',tzPosix:'EET-2EEST,M3.5.0/3,M10.5.0/4',lang:'en',nightEnabled:true,nightStart:'23:00',nightEnd:'06:30',nightLevel:3,lat:50.45,lon:30.52,sunEnabled:false,sunLow:4,sunRise:30,sunSet:40,sunOverlap:2},auth:{user:'me',passSet:false}};
+const status={mode:'sta',ip:'192.0.2.1',version:'<b>1</b>',ssid:'<i>net</i>',synced:true,time:'2026-12-23 12:00',uptime:60,heap:1,plan:'0'.repeat(180)+'-t',
+ claude:{valid:true,fresh:true,s:13,w:35,sr:1,wr:1},codex:{valid:true,fresh:true,s:-1,w:51,sr:0,wr:1},wx:{valid:true,temp:5,hum:92,kind:2,isDay:true,next:{temp:0,kind:2}}};
+
+(async()=>{
+ let p=open(config,status);await settle();
+ const sent=JSON.parse(JSON.stringify(p.world.collect()));
+ // An untouched form sends back exactly what the device had, and nothing it does not show.
+ for(const [k,v] of Object.entries(sent)){
+  if(typeof v!=='object'){assert.equal(v,config[k],k);continue}
+  for(const [n,x] of Object.entries(v))assert.deepEqual(x,config[k][n],k+'.'+n);
+ }
+ for(const k of ['mode','wifi','hostname','apPass','auth'])assert.ok(!(k in sent),k+' is not part of a dashboard save');
+ assert.equal(p.els.savebar.classList.set.has('show'),false,'nothing to save yet');
+ assert.equal(p.els.claudeState.textContent,'5-hour 13%, weekly 35%');
+ assert.equal(p.els.codexState.textContent,'weekly 51%');
+ assert.match(p.els.planState.textContent,/tomorrow/);
+ assert.doesNotMatch(p.els.statusBox.innerHTML,/<b>1|<i>net/,'device text is escaped');
+
+ p.els.units.value='F';p.els.dashboard.input({target:p.els.units});
+ assert.ok(p.els.savebar.classList.set.has('show'));
+ await p.world.save();
+ assert.equal(p.posts[0][0],'/api/config');assert.equal(p.posts[0][1].weather.unitsF,true);
+
+ // Picking a place fills the zone and a name that fits the screen.
+ vm.runInContext("PLACES=[{name:'San Francisco',latitude:37.77,longitude:-122.42,timezone:'America/Los_Angeles'}]",p.world);
+ p.els.locRes.value='0';p.world.placePick();
+ assert.deepEqual([p.els.tz.value,p.els.city.value,p.els.locLat.value],['America/Los_Angeles','San Franci','37.7700']);
+ assert.equal(p.world.toUnit(5,false,true),41);assert.equal(p.world.toUnit(41,true,false),5);
+
+ // Wi-Fi: a blank hotspot password keeps the stored one; a short one is refused.
+ p.world.collectWifi=()=>[{ssid:'net'}];
+ assert.ok(!('apPass' in p.world.collectNetwork()));
+ p.els.apOpen.checked=true;assert.equal(p.world.collectNetwork().apPass,'');p.els.apOpen.checked=false;
+ const before=p.posts.length;p.els.apPass.value='short';p.world.saveWifi();assert.equal(p.posts.length,before);
+
+ // A new clock: the browser's zone is suggested, old spelling included.
+ const fresh=JSON.parse(JSON.stringify(config));Object.assign(fresh.clock,{tz:'',tzPosix:'UTC0',lat:0,lon:0});
+ p=open(fresh,{...status,mode:'ap'});await settle();
+ assert.equal(p.els.tz.value,'Europe/Kyiv');assert.ok(p.els.savebar.classList.set.has('show')||p.world.dirty);
+ console.log('Vikno page checks passed');
+})().catch(e=>{console.error(e);process.exit(1)});
