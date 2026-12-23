@@ -28,8 +28,18 @@ static TlsSession g_wxSession;
 #endif
 
 // ---------------------------------------------------------------------------
+// Called on every settings save: keeps the reading unless it is for another
+// place, unit or source.
 void weatherInit(const Settings& s) {
-  (void)s;
+  static float lat, lon;
+  static bool unitsF;
+  static String source;
+  if (g_inited && lat == s.clock.lat && lon == s.clock.lon && unitsF == s.weather.unitsF &&
+      source == s.weather.webhookUrl) return;
+  lat = s.clock.lat;
+  lon = s.clock.lon;
+  unitsF = s.weather.unitsF;
+  source = s.weather.webhookUrl;
   g_wx.clear();
   g_nextPollMs = millis();
   g_inited = true;

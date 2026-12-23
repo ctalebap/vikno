@@ -65,11 +65,15 @@ static DisplayMode* kModes[] = {
 #if WITH_TICKER
   &g_tickerMode,
 #endif
-#if WITH_USAGE
+// The dashboard build never shows the single-account screens. Left in the list,
+// they would clear the readings on every settings save.
+#if WITH_USAGE && !DASHBOARD_ONLY
   &g_usageMode,
 #endif
 #if WITH_ACCOUNT_DASHBOARD
+#if !DASHBOARD_ONLY
   &g_codexMode,
+#endif
   &g_dashMode,
 #endif
 #if WITH_RADAR

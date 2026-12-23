@@ -43,7 +43,10 @@ gap for a walk.
    `vikno/optional-accounts`: Claude and Codex keep their endpoints, and
    `/api/usage3` takes any other service with a name and a colour.
    Running on the clock since 2026-12-23; a test third account worked.
-4. Redraw only what changed, so the minute update cannot flash.
+4. Redraw without flashing. Built on `vikno/calm-redraw`: the minute update
+   writes each pixel once, and `tests/dashboard/test_redraw.cpp` checks a whole
+   day. Before it, about 4,000 pixels went black for a moment every minute.
+   Saving settings no longer clears the usage and weather readings.
 5. Simplify installation, and keep the clock useful without a PC.
 6. Prepare the public repository: README with photos, credits, firmware
    downloads, automated builds and a contributor guide.

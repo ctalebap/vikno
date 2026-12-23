@@ -33,7 +33,7 @@ bool dashboardPlanApply(const String& body) {
     if (!body[i] || !strchr("0123456789mh+", body[i])) return false;
   }
   planChanged = planChanged || body != dashboardPlan();
-  body.toCharArray(plan, sizeof(plan));
+  strlcpy(plan, body.c_str(), sizeof(plan));
   planSlots = slots;
   planAt = millis();
   return true;
@@ -56,6 +56,12 @@ static constexpr int WEEK_MINUTES = 7 * 24 * 60;
 // below it, the next account, and the height of the characters.
 struct MeterLayout { uint8_t first, week, account, scale; };
 static constexpr MeterLayout METERS[] = {{122, 58, 0, 4}, {106, 34, 69, 3}, {106, 21, 46, 2}};
+
+// The minute update writes every pixel once, in its final colour, so nothing
+// flashes. A part is cleared first only when it changes its kind; these hold
+// what is on the screen. A full repaint resets them.
+static int stripKind = -1;
+static char outdoorIcon = 0;
 
 // Top of the header. Without any account it moves to the middle of the screen.
 static int top = 0;
@@ -107,14 +113,17 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
   text(g, 27, y, 3, C_WHITE, percent, 4, scale);
   if (onPace) g.fillRect(barX, y, onPace, barHeight, brand);
   if (filled > onPace) g.fillRect(barX + onPace, y, filled - onPace, barHeight, C_YELLOW);
-  if (filled < barWidth)
-    g.fillRect(barX + filled, y, barWidth - filled, barHeight, TRACK);
+  int rest = filled;
   if (windowMinutes == WEEK_MINUTES && filled < pace) {
-    const int tickHeight = barHeight - 4;
     int tickWidth = min(2, barWidth - filled);
-    g.fillRect(barX + min(pace, barWidth - tickWidth),
-               y + (barHeight - tickHeight) / 2, tickWidth, tickHeight, MUTED);
+    int tick = min(pace, barWidth - tickWidth);
+    if (tick > filled) g.fillRect(barX + filled, y, tick - filled, barHeight, TRACK);
+    g.fillRect(barX + tick, y, tickWidth, 2, TRACK);
+    g.fillRect(barX + tick, y + 2, tickWidth, barHeight - 4, MUTED);
+    g.fillRect(barX + tick, y + barHeight - 2, tickWidth, 2, TRACK);
+    rest = tick + tickWidth;
   }
+  if (rest < barWidth) g.fillRect(barX + rest, y, barWidth - rest, barHeight, TRACK);
   text(g, 167, y, 2, C_WHITE, countdown, 6, scale);
 }
 
@@ -174,46 +183,8 @@ static void drawMiniIcon(Arduino_GFX* g, int cx, int cy, uint8_t kind, bool isDa
 
 static uint16_t dimmed(uint16_t color) { return (color >> 1) & 0x7BEF; }
 
-static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
-  const char* data = dashboardPlan();
-  bool tomorrow = *data && data[strlen(data) - 1] == 't';
-  g.fillRect(2, top + 65, PLAN_SLOTS, 34, C_BLACK);
-  if (!*data || data[0] == '3') {
-    text(g, 2, top + 81, 2, MUTED, city.c_str(), 10);
-  } else {
-    int width = planSlots;
-    int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
-    int firstMinute = planSlots == PLAN_SLOTS ? 6 * 60 : 8 * 60;
-    // Tomorrow's strip is shorter to leave room for its label.
-    int barY = top + (tomorrow ? 75 : 66);
-    int barHeight = top + 88 - barY;
-    if (tomorrow) text(g, 2, top + 65, 2, AMBER, "TOMORROW", 8, 1);
-    for (int i = 0; i < width; ++i) {
-      bool past = !tomorrow && firstMinute + (i + 1) * 6 <= minute;
-      uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
-      g.drawFastVLine(2 + i, barY, barHeight, past ? dimmed(color) : color);
-      if (data[i] == '1') {
-        color = i % 4 < 2 ? 0xF590 : 0x89E4;
-        g.drawFastVLine(2 + i, barY + 3, barHeight - 6, past ? dimmed(color) : color);
-      }
-    }
-    for (int x = 0; x <= width; x += tickInterval) {
-      int tickMinute = firstMinute + x * 6;
-      if (tickMinute == 12 * 60 || tickMinute == 18 * 60)
-        g.fillRect(2 + x, top + 89, 2, 9, 0xDEDB);
-      else
-        g.drawFastVLine(2 + min(x, width - 1), top + 93, 5, MUTED);
-    }
-    if (!tomorrow && minute >= firstMinute && minute < firstMinute + width * 6)
-      g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), top + 65, 2, 24, C_WHITE);
-  }
-  const int centerY = top + 77;
-  g.fillRect(182, top + 65, 58, 34, C_BLACK);
-  if (!*data || data[planSlots] == '-') return;
-  char icon = data[planSlots];
-  uint16_t color = 0x74FF;
+static void drawOutdoorIcon(Arduino_GFX& g, char icon, int centerY, uint16_t color) {
   if (icon == 'w') {
-    color = 0x8F35;
     g.fillCircle(192, centerY - 8, 2, color);
     g.drawLine(191, centerY - 5, 188, centerY + 4, color);
     g.drawLine(184, centerY + 1, 191, centerY - 5, color);
@@ -222,7 +193,6 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     g.drawLine(189, centerY + 2, 194, centerY + 5, color);
     g.drawFastVLine(194, centerY + 5, 6, color);
   } else if (icon == 's') {
-    color = AMBER;
     g.fillCircle(191, centerY, 5, color);
     for (int i = 0; i < 8; ++i) {
       float a = i * PI / 4;
@@ -244,24 +214,80 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     g.drawLine(191, centerY + 7, 188, centerY + 9, color);
     g.drawLine(188, centerY + 9, 186, centerY + 7, color);
   }
-  const char* countdown = data + planSlots + 1;
-  int length = strlen(countdown) - tomorrow;
-  text(g, 240 - 12 * length, centerY - 10, 2, color, countdown, length, 3);
+}
+
+static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
+  const char* data = dashboardPlan();
+  bool tomorrow = *data && data[strlen(data) - 1] == 't';
+  bool noPlan = !*data || data[0] == '3';
+  int kind = noPlan ? 0 : tomorrow ? 1000 + planSlots : planSlots;
+  if (kind != stripKind) {
+    stripKind = kind;
+    g.fillRect(2, top + 65, PLAN_SLOTS, 34, C_BLACK);
+  }
+  if (noPlan) {
+    text(g, 2, top + 81, 2, MUTED, city.c_str(), 10);
+  } else {
+    int width = planSlots;
+    int tickInterval = planSlots == PLAN_SLOTS ? 30 : 40;
+    int firstMinute = planSlots == PLAN_SLOTS ? 6 * 60 : 8 * 60;
+    // Tomorrow's strip is shorter to leave room for its label.
+    int barY = top + (tomorrow ? 75 : 66);
+    int barHeight = top + 88 - barY;
+    if (tomorrow) text(g, 2, top + 65, 2, AMBER, "TOMORROW", 8, 1);
+    int now = !tomorrow && minute >= firstMinute && minute < firstMinute + width * 6
+        ? min(width - 2, (minute - firstMinute) / 6) : -2;
+    for (int i = 0; i < width; ++i) {
+      if (i == now || i == now + 1) {
+        g.drawFastVLine(2 + i, top + 65, 24, C_WHITE);
+        continue;
+      }
+      if (!tomorrow) {   // where the current time line stood
+        g.drawFastVLine(2 + i, top + 65, 1, C_BLACK);
+        g.drawFastVLine(2 + i, top + 88, 1, C_BLACK);
+      }
+      bool past = !tomorrow && firstMinute + (i + 1) * 6 <= minute;
+      uint16_t color = data[i] == '2' ? 0x74FB : 0x31A8;
+      if (past) color = dimmed(color);
+      if (data[i] == '1') {
+        uint16_t stripe = i % 4 < 2 ? 0xF590 : 0x89E4;
+        g.drawFastVLine(2 + i, barY, 3, color);
+        g.drawFastVLine(2 + i, barY + 3, barHeight - 6, past ? dimmed(stripe) : stripe);
+        g.drawFastVLine(2 + i, barY + barHeight - 3, 3, color);
+      } else {
+        g.drawFastVLine(2 + i, barY, barHeight, color);
+      }
+    }
+    for (int x = 0; x <= width; x += tickInterval) {
+      int tickMinute = firstMinute + x * 6;
+      if (tickMinute == 12 * 60 || tickMinute == 18 * 60)
+        g.fillRect(2 + x, top + 89, 2, 9, 0xDEDB);
+      else
+        g.drawFastVLine(2 + min(x, width - 1), top + 93, 5, MUTED);
+    }
+  }
+  const int centerY = top + 77;
+  char icon = *data ? data[planSlots] : '-';
+  bool newIcon = icon != outdoorIcon;
+  if (newIcon) {
+    outdoorIcon = icon;
+    g.fillRect(182, top + 65, 58, 34, C_BLACK);
+  }
+  if (icon == '-') return;
+  uint16_t color = icon == 'w' ? 0x8F35 : icon == 's' ? AMBER : 0x74FF;
+  if (newIcon) drawOutdoorIcon(g, icon, centerY, color);
+  char countdown[4];
+  snprintf(countdown, sizeof(countdown), "%*.*s", 3,
+           (int)strlen(data + planSlots + 1) - tomorrow, data + planSlots + 1);
+  text(g, 204, centerY - 10, 2, color, countdown, 3, 3);
 }
 
 static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
   const int y = top + 47;
-  g.fillRect(x, y, 48, 16, C_BLACK);
-  if (!visible) return;
-  char number[12];
-  snprintf(number, sizeof(number), "%ld", lroundf(value));
-  int digits = min(6, (int)strlen(number));
-  int scale = digits <= 3 ? 2 : 1;
-  constexpr int degreeRadius = 2;
-  int degreeX = x + 41;
-  int numberX = degreeX - degreeRadius - digits * 6 * scale;
-  text(g, numberX, y, scale, C_WHITE, number, digits, 2);
-  g.drawCircle(degreeX, y + 3, degreeRadius, C_WHITE);
+  char number[8] = "";
+  if (visible) snprintf(number, sizeof(number), "%3ld", constrain(lroundf(value), -99L, 999L));
+  text(g, x + 3, y, 2, C_WHITE, number, 3, 2);
+  g.drawCircle(x + 41, y + 3, 2, visible ? C_WHITE : C_BLACK);
 }
 
 static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool haveTime,
@@ -280,7 +306,10 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
     if (!weather.format24h) suffix = now.tm_hour < 12 ? "AM" : "PM";
   }
 
+  // Without the blank last row of the characters, which would cover AM/PM.
+  g.setTextBound(0, 0, TFT_WIDTH, top + 38);
   text(g, 2, top + 3, 4, AMBER, time, 5, 5);
+  g.setTextBound(0, 0, TFT_WIDTH, TFT_HEIGHT);
   text(g, 100, top + 39, 2, MUTED, suffix, 2, 1);
   text(g, 2, top + 47, 2, C_WHITE, date, 10);
   drawPlan(g, weather.city, haveTime ? now.tm_hour * 60 + now.tm_min : -1);
@@ -316,7 +345,8 @@ void DashMode::begin(const Settings& s) {
 
 void DashMode::invalidate(const Settings& s) {
   begin(s);
-  weatherForceRefresh();
+  usageForceRefresh();
+  codexForceRefresh();
 }
 
 void DashMode::service(const Settings& s) {
@@ -345,6 +375,8 @@ void DashMode::service(const Settings& s) {
   planChanged = false;
   if (needRender_) {
     g->fillScreen(C_BLACK);
+    stripKind = -1;
+    outdoorIcon = 0;
     top = accounts ? 0 : (TFT_HEIGHT - HEADER_HEIGHT) / 2;
     for (int i = 0; i < accounts; ++i)
       g->drawFastHLine(2, HEADER_HEIGHT + i * METERS[accounts - 1].account, TFT_WIDTH - 4, TRACK);
