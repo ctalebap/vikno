@@ -31,7 +31,7 @@ gap for a walk.
 - Treat Antigravity as experimental and leave it off by default. There is no
   quota API, but Google documents `agy usage --json` for scripts. Do not sign in
   through Antigravity's own OAuth client or read its sign-in. Built on
-  `vikno/antigravity-usage`; not tried on the clock yet.
+  `vikno/antigravity-usage` and running on the clock since 2026-12-23.
 
 ## Work order
 
