@@ -186,43 +186,44 @@ static void drawPlan(Arduino_GFX& g, const String& city, int minute) {
     if (minute >= firstMinute && minute < firstMinute + width * 6)
       g.fillRect(2 + min(width - 2, (minute - firstMinute) / 6), 65, 2, 24, C_WHITE);
   }
-  g.fillRect(182, 73, 58, 24, C_BLACK);
+  constexpr int centerY = 77;
+  g.fillRect(182, 65, 58, 34, C_BLACK);
   if (!*data || data[planSlots] == '-') return;
   char icon = data[planSlots];
   uint16_t color = 0x74FF;
   if (icon == 'w') {
     color = 0x8F35;
-    g.fillCircle(192, 76, 2, color);
-    g.drawLine(191, 79, 188, 88, color);
-    g.drawLine(184, 85, 191, 79, color);
-    g.drawLine(191, 79, 197, 84, color);
-    g.drawLine(189, 86, 184, 94, color);
-    g.drawLine(189, 86, 194, 89, color);
-    g.drawFastVLine(194, 89, 6, color);
+    g.fillCircle(192, centerY - 8, 2, color);
+    g.drawLine(191, centerY - 5, 188, centerY + 4, color);
+    g.drawLine(184, centerY + 1, 191, centerY - 5, color);
+    g.drawLine(191, centerY - 5, 197, centerY, color);
+    g.drawLine(189, centerY + 2, 184, centerY + 10, color);
+    g.drawLine(189, centerY + 2, 194, centerY + 5, color);
+    g.drawFastVLine(194, centerY + 5, 6, color);
   } else if (icon == 's') {
     color = AMBER;
-    g.fillCircle(191, 84, 5, color);
+    g.fillCircle(191, centerY, 5, color);
     for (int i = 0; i < 8; ++i) {
       float a = i * PI / 4;
-      g.drawLine(191 + round(7 * cos(a)), 84 + round(7 * sin(a)),
-                 191 + round(9 * cos(a)), 84 + round(9 * sin(a)), color);
+      g.drawLine(191 + round(7 * cos(a)), centerY + round(7 * sin(a)),
+                 191 + round(9 * cos(a)), centerY + round(9 * sin(a)), color);
     }
   } else if (icon == 'd') {
-    g.fillTriangle(191, 75, 185, 86, 197, 86, color);
-    g.fillCircle(191, 87, 6, color);
-    g.drawLine(185, 93, 198, 78, C_BLACK);
-    g.drawLine(184, 93, 197, 78, C_BLACK);
-    g.drawLine(185, 95, 200, 78, color);
+    g.fillTriangle(191, centerY - 9, 185, centerY + 2, 197, centerY + 2, color);
+    g.fillCircle(191, centerY + 3, 6, color);
+    g.drawLine(185, centerY + 9, 198, centerY - 6, C_BLACK);
+    g.drawLine(184, centerY + 9, 197, centerY - 6, C_BLACK);
+    g.drawLine(185, centerY + 11, 200, centerY - 6, color);
   } else if (icon == 'e') {
-    drawMiniIcon(&g, 191, 85, WX_RAIN, true);
+    drawMiniIcon(&g, 191, centerY, WX_RAIN, true);
   } else {
-    g.fillCircle(191, 85, 9, color);
-    g.fillRect(182, 86, 19, 10, C_BLACK);
-    g.drawFastVLine(191, 75, 18, color);
-    g.drawLine(191, 92, 188, 94, color);
-    g.drawLine(188, 94, 186, 92, color);
+    g.fillCircle(191, centerY, 9, color);
+    g.fillRect(182, centerY + 1, 19, 10, C_BLACK);
+    g.drawFastVLine(191, centerY - 10, 18, color);
+    g.drawLine(191, centerY + 7, 188, centerY + 9, color);
+    g.drawLine(188, centerY + 9, 186, centerY + 7, color);
   }
-  text(g, 204, 77, 2, color, data + planSlots + 1, 3);
+  text(g, 204, centerY - 10, 2, color, data + planSlots + 1, 3);
 }
 
 static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
@@ -233,8 +234,11 @@ static void drawTemperature(Arduino_GFX& g, int x, bool visible, float value) {
   snprintf(number, sizeof(number), "%ld", lroundf(value));
   int digits = min(6, (int)strlen(number));
   int scale = digits <= 3 ? 2 : 1;
-  text(g, x, y, scale, C_WHITE, number, digits, 2);
-  g.drawCircle(x + digits * 6 * scale + 2, y + 3, 2, C_WHITE);
+  constexpr int degreeRadius = 2;
+  int degreeX = x + 41;
+  int numberX = degreeX - degreeRadius - digits * 6 * scale;
+  text(g, numberX, y, scale, C_WHITE, number, digits, 2);
+  g.drawCircle(degreeX, y + 3, degreeRadius, C_WHITE);
 }
 
 static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool haveTime,
