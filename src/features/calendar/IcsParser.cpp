@@ -424,11 +424,13 @@ static bool excluded(const IcsWork* w, int64_t t) {
 }
 
 // Days of one period, ascending, into out (at most cap). `p` periods of
-// `interval` after the first.
+// `interval` after the first. A YEARLY rule with BYMONTH is asked month by
+// month (`month`, 1..12), so a period never has more days than a month.
 static uint8_t periodDays(const Rule& r, const DateVal& ds, int32_t startDay, int32_t p,
-                          int32_t* out, uint8_t cap) {
+                          int month, int32_t* out, uint8_t cap) {
   uint8_t n = 0;
   auto add = [&](int32_t d) {
+    for (uint8_t i = 0; i < n; i++) if (out[i] == d) return;   // BYDAY=MO,1MO
     if (n < cap) out[n++] = d;
   };
   auto monthOk = [&](int m) { return !r.months || (r.months & (1u << (m - 1))); };
@@ -495,19 +497,17 @@ static uint8_t periodDays(const Rule& r, const DateVal& ds, int32_t startDay, in
   } else if (r.freq == 4) {                            // YEARLY
     int y = ds.y + (int)(p * r.interval);
     if (r.months) {
-      for (int m = 1; m <= 12; m++) if (r.months & (1u << (m - 1))) monthDays(y, m);
+      if (monthOk(month)) monthDays(y, month);
     } else if (r.nMday) {
       monthDays(y, ds.mo);
     } else if (ds.d <= daysInMonth(y, ds.mo)) {
       add(icsDaysFromCivil(y, ds.mo, ds.d));          // Feb 29: leap years only
     }
   }
-  // ascending, no duplicates (BYDAY lists may be in any order)
+  // ascending (BYDAY lists may be in any order)
   for (uint8_t i = 1; i < n; i++)
     for (uint8_t j = i; j > 0 && out[j - 1] > out[j]; j--) { int32_t t = out[j]; out[j] = out[j - 1]; out[j - 1] = t; }
-  uint8_t k = 0;
-  for (uint8_t i = 0; i < n; i++) if (!k || out[k - 1] != out[i]) out[k++] = out[i];
-  return k;
+  return n;
 }
 
 // The first period worth looking at when the rule has no COUNT: the one
@@ -531,8 +531,9 @@ static int32_t firstPeriod(const Rule& r, const DateVal& ds, int32_t startDay, i
   return p < 0 ? 0 : p;
 }
 
-#define ICS_DAYS_PER_PERIOD 40   // instances of one period kept (a month has at most 31)
-#define ICS_MAX_PERIODS 3000   // bounds the walk of one rule (sparse BYMONTH, COUNT from far back)
+#define ICS_DAYS_PER_PERIOD 31   // instances of one period: at most a month's
+#define ICS_MAX_PERIODS 3000   // bounds the walk of one rule from now on (sparse BYMONTH)
+#define ICS_MAX_PAST 40000     // and of the past periods a COUNT has to count (daily: 109 years)
 
 // Offers the next instances of the event's series (at most ICS_PER_SERIES).
 // False when the rule is outside the supported set.
@@ -562,6 +563,7 @@ static bool expand(IcsWork* w, int64_t dur) {
   const int32_t skipBefore = sb < -100000000 ? -100000000 : (int32_t)sb;
   const int32_t horizonDay = (int32_t)floorDiv(w->horizon, 86400) + 2;
   int32_t p = firstPeriod(r, ds, startDay, skipBefore);
+  const int32_t current = p;
   uint32_t seen = 0;
   if (r.count) {
     // A COUNT counts from the first instance. A plain DAILY or WEEKLY rule
@@ -576,9 +578,13 @@ static bool expand(IcsWork* w, int64_t dur) {
   }
   uint8_t produced = 0;
   int32_t days[ICS_DAYS_PER_PERIOD];   // day numbers: int32 until the year 5.8 million
-  for (uint32_t it = 0; it < ICS_MAX_PERIODS; it++, p++) {
-    if ((it & 255) == 255) ICS_YIELD();
-    uint8_t n = periodDays(r, ds, startDay, p, days, ICS_DAYS_PER_PERIOD);
+  const int months = r.freq == 4 && r.months ? 12 : 1;
+  int month = 1;
+  for (uint32_t it = 0, past = 0; it < ICS_MAX_PERIODS; month < months ? month++ : (month = 1, p++)) {
+    if (p >= current) it++;
+    else if (++past > ICS_MAX_PAST) return false;   // too long ago to count
+    if (((it + past) & 255) == 255) ICS_YIELD();
+    uint8_t n = periodDays(r, ds, startDay, p, month, days, ICS_DAYS_PER_PERIOD);
     for (uint8_t i = 0; i < n; i++) {
       int32_t d = days[i];
       if (d < startDay) continue;

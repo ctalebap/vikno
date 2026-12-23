@@ -305,6 +305,24 @@ static void testReview() {
   CHECK_EQ(r.ev[0].start, utc(2026, 12, 10, 8, 0));
   r = run(cal(ev("UID:c4\r\nDTSTART:20000103T080000Z\r\nSUMMARY:W\r\nRRULE:FREQ=WEEKLY;COUNT=1410\r\n")), now, hor);
   CHECK_EQ(r.n, 2);                                               // Dec 14 and Dec 21 (python-dateutil)
+
+  // With BYDAY the past instances are walked: that has its own bound.
+  const char* weekdays = "UID:c5\r\nDTSTART:20100101T080000Z\r\nSUMMARY:Standup\r\nRRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=";
+  r = run(cal(ev(std::string(weekdays) + "10000\r\n")), now, hor);
+  CHECK_EQ(r.n, 3);
+  CHECK_EQ(r.ev[0].start, utc(2026, 12, 10, 8, 0));
+  CHECK_EQ(r.ev[2].start, utc(2026, 12, 14, 8, 0));
+  r = run(cal(ev(std::string(weekdays) + "4421\r\n")), now, hor);
+  CHECK_EQ(r.n, 2);                                               // Dec 10 and Dec 11, the last
+  r = run(cal(ev("UID:c6\r\nDTSTART:17000101T080000Z\r\nSUMMARY:Old\r\nRRULE:FREQ=DAILY;BYDAY=MO;COUNT=90000\r\n")), now, hor);
+  CHECK_EQ(r.st.unsupported, 1);                                  // too long ago: said, not silent
+
+  // A YEARLY rule with more dates in its year than in a month.
+  r = run(cal(ev("UID:y1\r\nDTSTART:20260101T080000Z\r\nSUMMARY:Work\r\n"
+                 "RRULE:FREQ=YEARLY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYDAY=MO,TU,WE,TH,FR\r\n")), now, hor);
+  CHECK_EQ(r.n, 3);
+  CHECK_EQ(r.ev[0].start, utc(2026, 12, 10, 8, 0));
+  CHECK_EQ(r.ev[2].start, utc(2026, 12, 14, 8, 0));
 }
 
 static int cli(const char* path, long long now, long long horizon) {

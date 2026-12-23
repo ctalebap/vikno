@@ -81,6 +81,12 @@ def random_rule(rnd):
             kw["bymonthday"] = [rnd.choice([1, 10, 31, -1])]
             parts["BYMONTH"] = ",".join(map(str, ms))
             parts["BYMONTHDAY"] = str(kw["bymonthday"][0])
+        elif c < 0.8:         # more dates in a year than in a month
+            days = sorted(rnd.sample(range(7), rnd.randint(1, 5)))
+            kw["bymonth"] = list(range(1, 13))
+            kw["byweekday"] = [WD_OBJ[d] for d in days]
+            parts["BYMONTH"] = ",".join(map(str, kw["bymonth"]))
+            parts["BYDAY"] = ",".join(WD[d] for d in days)
     if freq in ("DAILY", "WEEKLY") and rnd.random() < 0.15:
         ms = sorted(rnd.sample(range(1, 13), 3))
         kw["bymonth"] = ms
@@ -123,7 +129,7 @@ def make_case(rnd):
         kw2 = dict(kw)
         c = rnd.random()
         if c < 0.25:
-            kw2["count"] = rnd.randint(1, 80)
+            kw2["count"] = rnd.choice([rnd.randint(1, 80), rnd.randint(80, 900)])
             parts["COUNT"] = str(kw2["count"])
         elif c < 0.45:
             until = now + timedelta(days=rnd.randrange(-60, 60))

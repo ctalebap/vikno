@@ -264,6 +264,34 @@ class RulesCase(unittest.TestCase):
             self.assertEqual(opportunity(rows(now, clouds=clouds), sun(now), now, 180), expected)
 
 
+class CodexReaderCase(unittest.TestCase):
+    def test_a_replaced_process_cannot_write_to_the_next_ones_queue(self):
+        release = threading.Event()
+
+        def old_output():
+            release.wait(5)
+            yield '{"id": 1, "result": {"old": true}}\n'
+
+        server = metertray.codexmeter.CodexAppServer("codex")
+        threads = []
+        real = threading.Thread
+
+        def thread(**kw):
+            threads.append(real(**kw))
+            return threads[-1]
+
+        process = mock.Mock(stdout=old_output())
+        with (mock.patch.object(metertray.codexmeter.subprocess, "Popen", return_value=process),
+              mock.patch.object(metertray.codexmeter.threading, "Thread", side_effect=thread),
+              mock.patch.object(server, "_request"), mock.patch.object(server, "_notify")):
+            server._spawn()
+        server.stop()
+        release.set()
+        threads[0].join(5)
+        self.assertFalse(threads[0].is_alive())
+        self.assertTrue(server.rx.empty())
+
+
 class PushCase(unittest.TestCase):
     def test_push_recovers_without_a_new_reading(self):
         meter = metertray.Meter("Test", "http://clock.test/x", None)

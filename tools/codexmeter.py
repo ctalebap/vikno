@@ -93,7 +93,7 @@ class CodexAppServer:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", bufsize=1, creationflags=creationflags,
         )
-        threading.Thread(target=self._pump, args=(self.proc.stdout,), daemon=True).start()
+        threading.Thread(target=self._pump, args=(self.proc.stdout, self.rx), daemon=True).start()
         self._id = 0
         self._request("initialize", {
             "clientInfo": {"name": "codexmeter", "title": "codexmeter", "version": "0.1.0"}
@@ -109,10 +109,12 @@ class CodexAppServer:
         self.proc = None
         self.rx = queue.Queue()
 
-    def _pump(self, stream) -> None:
+    @staticmethod
+    def _pump(stream, rx: queue.Queue) -> None:
+        # The queue of its own process: a replaced one may still be draining.
         for line in stream:
-            self.rx.put(line.strip())
-        self.rx.put(None)
+            rx.put(line.strip())
+        rx.put(None)
 
     # -- JSON-RPC --
     def _send(self, obj: dict) -> None:
