@@ -38,8 +38,9 @@ gap for a walk.
 1. Merge upstream 3.24.0. Done on `vikno/merge-3.24.0` and
    running on the clock since 2026-12-23.
 2. Build the simplified settings page and always start on the dashboard. Built
-   on `vikno/settings-page` and running on the clock since 2026-12-23. The
-   longer send limit for weak Wi-Fi (`sendBody`) is not installed yet.
+   on `vikno/settings-page` and running on the clock since 2026-12-23. With
+   the longer send limit (`sendBody`), 66 of 66 page loads were complete at
+   about -75 dBm; before it, up to half were cut short.
 3. Make accounts optional, with layouts for zero to three.
 4. Redraw only what changed, so the minute update cannot flash.
 5. Simplify installation, and keep the clock useful without a PC.
