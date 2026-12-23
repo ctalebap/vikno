@@ -47,6 +47,7 @@ gap for a walk.
    writes each pixel once, and `tests/dashboard/test_redraw.cpp` checks a whole
    day. Before it, about 4,000 pixels went black for a moment every minute.
    Saving settings no longer clears the usage and weather readings.
+   Running on the clock since 2026-12-23.
 5. Simplify installation, and keep the clock useful without a PC.
 6. Prepare the public repository: README with photos, credits, firmware
    downloads, automated builds and a contributor guide.
