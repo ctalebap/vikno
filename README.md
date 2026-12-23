@@ -63,8 +63,8 @@ python -m pip install -r tools/requirements-tray.txt
 python tools/metertray.py --clock smalltv.local --claude
 ```
 
-`--claude` uses the bundled copy of clawdmeter-daemon; `--claude-helper` takes the
-path of another one. `--find` lists the clocks on the network.
+`--claude` shows Claude usage, read with the Claude Code sign-in on this computer.
+`--find` lists the clocks on the network.
 
 **Tray bars** selects the five-hour window, weekly window, or whichever has
 higher usage. Yellow marks usage above pace, and the white weekly tick marks
@@ -207,6 +207,7 @@ A flat desk case with a stand is in [case/](case/), as an STL ready to slice.
 - The plane radar's look reimplements [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar): heading triangles, speed vectors, callsign and altitude tags, and rim dots for out-of-range traffic
 - Rain radar data by [RainViewer](https://www.rainviewer.com) ([personal use](https://www.rainviewer.com/api/weather-maps-api.html), attribution required). The city reference dots embed [GeoNames](https://www.geonames.org) `cities5000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The wind arrow uses [Open-Meteo](https://open-meteo.com) data ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The map under the radars is made in the browser from [Natural Earth](https://www.naturalearthdata.com) data (public domain)
 - The Claude usage mode reimplements [clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter) for this hardware. The mascot frames come from [claudepix](https://claudepix.vercel.app)
+- The tray app's Claude reader is based on [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon), and its Codex reader comes from [SmallTV-ultra-mod](https://github.com/msdxlab/SmallTV-ultra-mod) (both WTFPL)
 - Libraries: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX), [ArduinoJson](https://arduinojson.org/)
 
 ## Disclaimer

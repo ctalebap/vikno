@@ -12,6 +12,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Tray import check failed.' }
     & $Python -B tests/dashboard/test_dayplanner.py
     if ($LASTEXITCODE -ne 0) { throw 'Day planner checks failed.' }
+    & $Python -B tests/dashboard/test_claudemeter.py
+    if ($LASTEXITCODE -ne 0) { throw 'Claude usage checks failed.' }
     & $Python -B tools/gzip_webui.py
     if ($LASTEXITCODE -ne 0) { throw 'Web UI generation failed.' }
     & node tests/mode/test_webui.js

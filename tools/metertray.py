@@ -3,14 +3,12 @@
 Each account is optional. Without any, the tray still sends the calendar."""
 
 import argparse
-import importlib
 import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import subprocess
-import sys
 import threading
 import time
 import webbrowser
@@ -20,6 +18,7 @@ from PIL import Image, ImageDraw
 from pystray import Icon, Menu, MenuItem
 from zeroconf import ServiceBrowser, Zeroconf
 
+import claudemeter
 import codexmeter
 from dayplanner import Planner, open_feeds
 
@@ -218,11 +217,8 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--clock", help="Clock hostname or IP address")
     target.add_argument("--find", action="store_true", help="List the clocks on this network and exit")
-    parser.add_argument("--claude", dest="claude_helper", action="store_const",
-                        const=Path(__file__).resolve().parent / "clawdmeter",
-                        help="Read Claude usage with the bundled helper")
-    parser.add_argument("--claude-helper", type=Path,
-                        help="Read Claude usage with the clawdmeter_daemon.py in this directory")
+    parser.add_argument("--claude", action="store_true",
+                        help="Read Claude usage with the Claude Code sign-in")
     parser.add_argument("--claude-bin", type=Path,
                         help="Directory containing the native Claude Code executable")
     parser.add_argument("--no-codex", action="store_true", help="Do not read Codex usage")
@@ -236,16 +232,8 @@ def main():
     base = f"http://{args.clock}"
     planner = Planner(base)
     meters = []
-    if args.claude_helper:
-        sys.path.insert(0, str(args.claude_helper.resolve()))
-        claude = importlib.import_module("clawdmeter_daemon")
-
-        def read_claude():
-            if claude.do_poll():
-                return claude.state.get_payload()
-            return None
-
-        meters.append(Meter("Claude Code", base + "/api/usage", read_claude, "#ef9b73"))
+    if args.claude:
+        meters.append(Meter("Claude Code", base + "/api/usage", claudemeter.ClaudeUsage().read, "#ef9b73"))
     executable = None if args.no_codex else codexmeter.find_codex()
     codex = codexmeter.CodexAppServer(executable) if executable else None
     if codex:

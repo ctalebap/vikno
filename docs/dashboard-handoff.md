@@ -26,6 +26,7 @@ preview, the reboot uptime, and the build artifact to identify a layout revision
 | [vikno_html.h](../src/vikno_html.h) | Generated gzip content served by the device |
 | [WebPortal.cpp](../src/WebPortal.cpp) | Planner and meter push endpoints, configuration, status, and OTA |
 | [metertray.py](../tools/metertray.py) | Windows tray menu, refresh controls, and push workers |
+| [claudemeter.py](../tools/claudemeter.py) and [codexmeter.py](../tools/codexmeter.py) | Claude and Codex usage readings |
 | [dayplanner.py](../tools/dayplanner.py) | Calendar parsing and merging, outdoor forecast calculation, and planner payload |
 | [build-dashboard.ps1](../tools/build-dashboard.ps1) and [deploy-dashboard.ps1](../tools/deploy-dashboard.ps1) | Windows build and OTA workflow |
 

@@ -103,7 +103,7 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Set-Content -LiteralPath $marker -Value 'Installed by install-tray.ps1. Remove with: install-tray.ps1 -Uninstall'
 if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }
 New-Item -ItemType Directory -Path $app | Out-Null
-foreach ($file in 'metertray.py', 'dayplanner.py', 'codexmeter.py', 'requirements-tray.txt', 'clawdmeter') {
+foreach ($file in 'metertray.py', 'dayplanner.py', 'claudemeter.py', 'codexmeter.py', 'requirements-tray.txt') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $app -Recurse
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
@@ -139,7 +139,7 @@ $claudeSignedIn = Test-Path -LiteralPath (Join-Path $HOME '.claude\.credentials.
 if (!$NoClaude -and $claudeSignedIn -and
     (Confirm-Choice 'Show Claude usage? This uses the Claude Code sign-in on this computer.')) {
     $arguments += ' --claude'
-    # The helper starts claude.exe to renew an expired sign-in. npm keeps it off PATH.
+    # The tray app starts claude.exe to renew an expired sign-in. npm keeps it off PATH.
     $npmClaude = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin'
     if (!(Get-Command claude.exe -ErrorAction SilentlyContinue) -and
         (Test-Path -LiteralPath (Join-Path $npmClaude 'claude.exe'))) {
