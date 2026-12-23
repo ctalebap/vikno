@@ -13,8 +13,8 @@ the sibling `esp-display` project. Open that nested checkout as the working
 directory for repository commands. The containing checkout is a separate Git
 repository and has its own firmware history, remotes, and build outputs.
 
-The last device update in this handoff was the OTA build of `6cadd72`, reported
-as `3.21.0-dashboard`. The device rebooted, served the updated preview, and
+The last device update in this handoff was the OTA build of `963c386`, reported
+as `3.24.0-dashboard`. The device rebooted, served the updated preview, and
 received the 180-slot calendar and fresh weather, Claude, and Codex readings.
 The version label stays the same across local layout builds. Use the deployed
 preview, the reboot uptime, and the build artifact to identify a layout revision.
