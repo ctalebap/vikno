@@ -1,0 +1,104 @@
+Vikno: installation steps for AI agents
+
+Goal: the Vikno firmware on a GeekMagic SmallTV clock, and the Vikno tray app on
+this Windows PC. Read everything first, then do the steps in order. Talk to the
+user in their language. If you cannot run commands on this PC, guide the user
+through https://ctalebap.github.io/vikno/install/ instead.
+
+RULES
+- Only the SmallTV with an ESP8266 chip works. Never flash an ESP32, ESP32-C2 or
+  ESP8684 model, or the SmallTV Pro. If you are not sure, stop and check with the
+  user: https://ctalebap.github.io/vikno/device/
+- Do not flash before the user has clearly agreed (step 2).
+- Never ask for the Wi-Fi password, the clock's password or calendar links in the
+  chat. The user types them in directly.
+- Download Vikno only from github.com/ctalebap/vikno.
+
+1. CHECK
+- Ask for the clock model and the address on its screen.
+- Open http://<address>/api/config and look only at "features". If
+  features.dashboard is true, Vikno is already on the clock: go to step 5.
+  Another answer or none is normal for the original firmware. If it asks for a
+  password, ask the user what is on the clock.
+- Check for Python 3.11 or newer. If it is missing, install it and open a new
+  shell:
+    winget install Python.Python.3.13
+
+2. AGREEMENT AND BACKUP
+Tell the user that Vikno replaces the original firmware, which is not published,
+so there is no way back without a backup. Then ask whether they want a backup. It
+needs a 3.3 V USB-UART adapter and opening the case; the clock's USB-C port only
+gives power, and a backup over Wi-Fi is not possible.
+If they do not want one, get a clear yes to flash without it.
+If they do:
+- Guide the wiring with the table at
+  https://giovi321.github.io/smalltv-mod/getting-started/flashing/#uart-header-for-recovery-or-a-direct-install
+  Use 3.3 V, never 5 V.
+- Run, with the adapter's COM port and a folder that the user chose:
+    python -m pip install esptool
+    python -m esptool --port <COM port> read_flash 0x0 0x400000 stock-backup.bin
+- The file must be exactly 4194304 bytes. Read it a second time under another name
+  and compare the SHA-256 checksums. Do not flash until they match.
+- The backup may contain the Wi-Fi password. Never upload or share it.
+- Get a clear yes to flash.
+
+3. FIRMWARE
+- Download these files:
+    https://github.com/ctalebap/vikno/releases/latest/download/vikno-firmware.bin
+    https://github.com/ctalebap/vikno/releases/latest/download/SHA256SUMS.txt
+  Check the firmware against its checksum.
+- Open http://<address>/update for the user and have them upload
+  vikno-firmware.bin. The clock must keep its power until it restarts.
+- If the page says "Not Enough Space" (SmallTV-ultra and its copies), the clock
+  needs a small loader first. Download and check it too:
+    https://github.com/ctalebap/vikno/releases/latest/download/smalltv-mod-loader.bin
+  The loader opens its own Wi-Fi network without internet, and a PC that joins it
+  takes you offline. So send ALL of these steps in one message, with the full path
+  of vikno-firmware.bin, before the user starts:
+    a. Upload smalltv-mod-loader.bin at http://<address>/update.
+    b. When the clock shows SmallTV-Loader, join that Wi-Fi network on the PC.
+    c. Open http://192.168.4.1 and upload vikno-firmware.bin.
+    d. When the clock has restarted, put the PC back on the home Wi-Fi and write
+       "done" here.
+
+4. WI-FI
+The clock now has its own Wi-Fi network without internet. Keep the PC on its
+normal network, or you go offline. Never switch the PC's Wi-Fi yourself.
+Send ALL of these steps in one message, before the user starts:
+    a. On a phone, join the Wi-Fi network SmallTV-Setup. If the phone warns that
+       there is no internet, stay connected.
+    b. If no page opens, go to http://192.168.4.1.
+    c. The page is in English; Ukrainian can be chosen at the top right.
+    d. Choose the home 2.4 GHz network, type its password and save.
+    e. Put the phone back on the home Wi-Fi.
+    f. Write the address that the clock now shows here.
+Without a phone or tablet, the user can do this on the PC. Warn them that you will
+be offline until the PC is back on the home Wi-Fi, and that they should write to
+you then.
+Afterwards the user opens the new address in a browser and searches for their city.
+
+5. WINDOWS APP
+- Download and unpack:
+    https://github.com/ctalebap/vikno/archive/refs/heads/main.zip
+- Ask whether to show Claude usage and Codex usage.
+- In the unpacked folder, run:
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Clock <address> -Yes
+  Add -NoClaude or -NoCodex for each one the user does not want. Do not run
+  install-tray.cmd: it waits for a key press. No administrator rights are needed.
+
+6. CALENDAR (optional)
+The user right-clicks the Vikno icon near the Windows clock, chooses "Edit
+calendars", pastes one private iCalendar link per line, saves the file and chooses
+"Refresh all". In Google Calendar the link is in the calendar's settings, "Secret
+address in iCal format". Never open or print that file: the links are secret.
+In Ukrainian the menu says "Редагувати календарі" and "Оновити все".
+
+7. VERIFY
+- http://<address>/api/config shows features.dashboard as true.
+- The scheduled task "Vikno tray" is running.
+- %USERPROFILE%\.vikno\meters.log shows no repeating errors.
+- The user confirms that the clock shows the time, the weather and the day.
+Tell the user what works and what is left. The clock has no password at first, so
+on a shared network suggest setting one on its System tab.
+If something fails, see
+https://ctalebap.github.io/vikno/install/#if-something-does-not-work
