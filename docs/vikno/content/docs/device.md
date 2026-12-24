@@ -58,3 +58,5 @@ supports these and has photos of the boards.
 Look at the board through the vents, or open the case, which is held by four clips.
 An ESP8266 module is a small metal-covered board, often marked **ESP-12F** or
 **ESP8266**. If the chip says **ESP8684** or **ESP32**, do not install Vikno.
+
+If your clock matches, continue with the [install guide](/vikno/install/).

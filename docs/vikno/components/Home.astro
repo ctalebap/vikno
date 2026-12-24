@@ -49,12 +49,16 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
       <main class="wrap top">
         <div class="say">
           <h1>{w.h1}</h1>
-          <p class="lead">{w.lead}</p>
-          <p class="go"><a class="btn" href={to('install')}>{w.install}</a><a class="btn line" href={to('screen')}>{w.read}</a></p>
+          {w.lead.map((text) => <p class="lead">{text}</p>)}
+          <p class="go"><a class="btn" href="#walk">{w.see}</a><a class="btn line" href={to('device')}>{w.check}</a></p>
           <p class="need">{w.need}</p>
         </div>
         <div class="scene">
           <Scene base={base} alt={w.scene.alt} />
+          <div class="says" aria-live="polite">
+            <p class="s-day"><img src={`${base}/images/walk.png`} width="56" height="23" alt="" /><span><strong>{w.scene.says.day[0]}</strong> {w.scene.says.day[1]}</span></p>
+            <p class="s-eve"><span><strong>{w.scene.says.evening[0]}</strong> {w.scene.says.evening[1]}</span></p>
+          </div>
           <div class="times" role="group" aria-label={w.scene.label}>
             <button type="button" data-set="day" aria-pressed="true">{w.scene.day}</button>
             <button type="button" data-set="evening" aria-pressed="false">{w.scene.evening}</button>
@@ -64,9 +68,12 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     </div>
 
     <section class="who">
-      <div class="wrap">
-        <div class="split head"><h2>{w.who.h}</h2><p>{w.who.p}</p></div>
-        <ul>{w.who.list.map(([href, q, text]) => <li><a href={href}>{q}</a><p>{text}</p></li>)}</ul>
+      <div class="wrap split real">
+        <div>
+          <h2>{w.who.h}</h2><p>{w.who.p}</p>
+          <ul>{w.who.list.map(([href, q, text]) => <li><a href={href}>{q}</a><p>{text}</p></li>)}</ul>
+        </div>
+        <figure><img src={`${base}/images/clock.webp`} width="1110" height="1320" alt={w.photo.alt} /><figcaption>{w.photo.text}</figcaption></figure>
       </div>
     </section>
 
@@ -103,11 +110,11 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
       </div>
     </section>
 
-    <section class="blue" id="day">
+    <section class="blue" id="walk">
       <div class="wrap">
-        <div class="split head"><h2>{w.strip.h}</h2><p>{w.strip.p}</p></div>
+        <div class="split head"><h2>{w.walk.h}</h2><p>{w.walk.p}</p></div>
         {/* Laid out like the clock: the strip, with the outdoor hint to its right. */}
-        <div class="panel day" role="img" aria-label={w.strip.alt}>
+        <div class="panel day" id="day" role="img" aria-label={w.strip.alt}>
           <div>
             <div class="bar">
               <i class="past" style={`width:${at(12.17)}%`}></i>
@@ -122,6 +129,10 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
           <div><dt><img class="walker" src={`${base}/images/walk.png`} width="56" height="23" alt="" />{w.strip.walk[0]}</dt><dd>{w.strip.walk[1]}</dd></div>
           {([['busy', w.strip.busy], ['maybe', w.strip.maybe], ['free', w.strip.free]] as const).map(([kind, [name, text]]) => <div><dt><i class={kind}></i>{name}</dt><dd>{text}</dd></div>)}
         </dl>
+        <div class="split more">
+          <div><h3>{w.strip.h}</h3><p>{w.strip.p}</p></div>
+          <div><h3>{w.walk.no[0]}</h3><p>{w.walk.no[1]}</p></div>
+        </div>
       </div>
     </section>
 
@@ -148,30 +159,19 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
 
     <section class="uses">
       <div class="wrap">
-        <div class="split head"><h2>{w.uses.h}</h2><p>{w.uses.p}</p></div>
+        <h2>{w.uses.h}</h2>
         <ol>
           {w.uses.list.map(([time, kind, name, text]) => (
             <li>
               <div class="tile" aria-hidden="true">
                 <time>{time}</time>
-                {kind === 'plan' && <span class="bar"><i class="busy" style="left:17%;width:9%"></i><i class="busy" style="left:58%;width:8%"></i><i class="maybe" style="left:78%;width:8%"></i><i class="now" style="left:15%"></i></span>}
-                {kind === 'next' && <span class="bar"><i class="busy" style="left:14%;width:6%"></i><i class="busy" style="left:23%;width:9%"></i><i class="maybe" style="left:66%;width:9%"></i></span>}
-                {kind === 'fast' && <span class="bar grey"><i class="used" style="width:49%"></i><i class="fast" style="left:49%;width:13%"></i></span>}
                 {kind === 'full' && <span class="bar grey"><i class="used" style="width:87%"></i><i class="fast" style="left:87%;width:9%"></i></span>}
-                {kind === 'walk' && <img src={`${base}/images/walk.png`} width="56" height="23" alt="" />}
                 {kind === 'rain' && <span class="soon"><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0z" fill="#8fb8ff" /><path d="M12 3v16a2.5 2.5 0 0 0 5 0" fill="none" stroke="#8fb8ff" stroke-width="2" /></svg>35m</span>}
               </div>
               <h3>{name}</h3><p>{text}</p>
             </li>
           ))}
         </ol>
-      </div>
-    </section>
-
-    <section id="walk">
-      <div class="wrap split real">
-        <div><h2>{w.walk.h}</h2><p>{w.walk.p}</p><p>{w.walk.p2}</p><h2 class="next">{w.calm.h}</h2><p>{w.calm.p}</p></div>
-        <img src={`${base}/images/clock.webp`} width="1110" height="1320" alt={w.photo} loading="lazy" />
       </div>
     </section>
 
@@ -268,13 +268,22 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .btn.line:hover { background: #ffffff40; }
   .hero[data-time='evening'] .btn:not(.line) { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
   .need { margin-top: 20px; font-size: 15px; }
-  .times { display: flex; width: fit-content; margin: 18px auto 0; padding: 4px; border-radius: 14px; background: var(--wall2); }
+  .lead + .lead { margin-top: 14px; font-size: clamp(17px, 1.4vw, 18px); }
+  .says { margin-top: 10px; }
+  .says p { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 60px; }
+  .hero[data-time='day'] .says .s-eve, .hero[data-time='evening'] .says .s-day { display: none; }
+  .hero[data-time='evening'] .says .s-eve { display: flex; text-align: center; }
+  .says strong { display: block; font-size: 21px; line-height: 1.25; }
+  .says img { flex: none; width: 112px; height: 46px; padding: 6px 10px; border-radius: 10px; background: #000; object-fit: contain; image-rendering: pixelated; }
+  .times { display: flex; width: fit-content; margin: 8px auto 0; padding: 4px; border-radius: 14px; background: var(--wall2); }
   .times button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: none; color: inherit; font: 500 16px Rubik, system-ui, sans-serif; cursor: pointer; }
   .times [aria-pressed='true'] { background: #fff; color: #15233f; }
 
   .real { align-items: center; }
   .real img { display: block; width: min(100%, 500px); margin-inline: auto; }
-  .next { margin-top: clamp(40px, 5vw, 64px); }
+  .real figcaption { max-width: 30em; margin-inline: auto; }
+  .more { margin-top: clamp(40px, 5vw, 60px); }
+  .more p { margin-top: 8px; }
 
   .blue { background: var(--blue); color: #fff; }
   .panel { background: #000; border-radius: 22px; padding: clamp(16px, 3vw, 36px); }
@@ -324,7 +333,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .does p { margin-top: 8px; }
   .without { margin-top: 36px; }
 
-  .uses ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(36px, 4vw, 56px) clamp(24px, 3.5vw, 48px); list-style: none; }
+  .uses ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: clamp(28px, 4vw, 48px); gap: clamp(36px, 4vw, 56px) clamp(24px, 3.5vw, 48px); list-style: none; }
   .uses h3 { margin-top: 18px; }
   .uses li p { margin-top: 8px; }
   .tile { display: grid; grid-template-rows: auto 1fr; align-items: center; height: 148px; padding: 16px 20px 20px; border-radius: 18px; background: #000; color: #fff; }
@@ -332,7 +341,6 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .tile .bar { height: 44px; border-radius: 4px; }
   .tile .grey { background: #262b2a; }
   .tile .used { left: 0; }
-  .tile img { width: 136px; height: 56px; image-rendering: pixelated; }
   .soon { display: flex; align-items: center; gap: 14px; color: #8fb8ff; font-size: 40px; font-weight: 600; line-height: 1; }
   .soon svg { width: 52px; }
 
@@ -344,9 +352,9 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .notes li + li { margin-top: 26px; }
   .notes p { margin-top: 6px; }
 
-  .who ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); list-style: none; }
+  .who ul { display: grid; gap: 26px; margin-top: clamp(32px, 4vw, 48px); list-style: none; }
   .who li a { font-size: clamp(21px, 2.1vw, 27px); font-weight: 600; line-height: 1.2; color: var(--blue); text-decoration-thickness: 2px; }
-  .who li p { margin-top: 10px; }
+  .who li p { margin-top: 6px; }
 
   .usage > div { display: grid; grid-template-columns: auto minmax(3.2em, auto) minmax(0, 1fr) minmax(3.6em, auto); align-items: center; gap: 6px clamp(10px, 2.5vw, 32px); font-size: clamp(19px, 3.6vw, 46px); font-variant-numeric: tabular-nums; }
   .usage > div + div { margin-top: clamp(20px, 3vw, 34px); }
@@ -387,7 +395,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     .top, .split { grid-template-columns: minmax(0, 1fr); }
     .scene { max-width: 560px; width: 100%; margin-inline: auto; }
     .head { align-items: start; }
-    .sun ol, .who ul { grid-template-columns: minmax(0, 1fr); }
+    .sun ol { grid-template-columns: minmax(0, 1fr); }
     .key.four, .does, .uses ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .link { grid-template-columns: minmax(0, 1fr); }
     .send svg { transform: rotate(90deg); margin-block: 22px; }
