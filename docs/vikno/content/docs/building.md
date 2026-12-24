@@ -23,6 +23,13 @@ app:
 
 Remove the clock's password first; the script does not sign in.
 
+After a change, run Vikno's tests. Add `--firmware` to build and check the clock
+firmware too:
+
+```powershell
+python tools/test_vikno.py
+```
+
 To run the tray app without installing it, quit the installed one and use:
 
 ```powershell
