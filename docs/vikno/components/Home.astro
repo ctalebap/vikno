@@ -38,6 +38,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
       <header class="wrap">
         <a class="logo" href={home}><img src={`${base}/favicon.svg`} alt="" width="34" height="34" />Vikno</a>
         <nav aria-label={w.nav.label}>
+          <a href={to('app')}>{w.nav.app}</a>
           <a href={to('install')}>{w.nav.install}</a>
           <a href={to('screen')}>{w.nav.screen}</a>
           <a href={to('privacy')}>{w.nav.privacy}</a>
@@ -66,6 +67,39 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
       <div class="wrap">
         <div class="split head"><h2>{w.who.h}</h2><p>{w.who.p}</p></div>
         <ul>{w.who.list.map(([href, q, text]) => <li><a href={href}>{q}</a><p>{text}</p></li>)}</ul>
+      </div>
+    </section>
+
+    <section class="how" id="app">
+      <div class="wrap">
+        <div class="split head"><h2>{w.how.h}</h2><p>{w.how.p}</p></div>
+        <div class="link">
+          <figure>
+            <figcaption>{w.how.pc}</figcaption>
+            {/* The app's own menu, which is in English. */}
+            <div class="pc" lang="en">
+              <ul class="menu">
+                <li class="off">Claude: 5h 42% used (resets in 2h 15m) | 7d 61% used (resets in 3d 14h)</li>
+                <li class="off">Codex: 5h 71% used (resets in 2h 40m) | 7d 34% used (resets in 2d 23h)</li>
+                <li class="line">Tray bars<span>›</span></li>
+                <li class="off">Calendars: 2 · Forecast ready</li>
+                <li>Edit calendars</li>
+                <li><strong>Refresh all</strong></li>
+                <li>Open clock settings</li>
+                <li class="on">Start with Windows</li>
+                <li>Quit</li>
+              </ul>
+              <div class="task"><img src={`${base}/images/tray.png`} width="24" height="24" alt="" /><span>12:10<br />23.12.2026</span></div>
+            </div>
+          </figure>
+          <p class="send"><span>{w.how.send}</span><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 20H108M92 5l18 15-18 15" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /></svg></p>
+          <figure>
+            <figcaption>{w.how.desk}</figcaption>
+            <div class="cube"><img src={`${base}/images/day.png`} width="720" height="720" alt={w.how.alt} loading="lazy" /></div>
+          </figure>
+        </div>
+        <ul class="does">{w.how.does.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+        <p class="without"><strong>{w.how.without}</strong> <a href={to('app')}>{w.how.more}</a></p>
       </div>
     </section>
 
@@ -109,6 +143,28 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
         <div class="screens">
           {w.ai.list.map(([file, name, alt]) => <figure><div><img src={`${base}/images/${file}.png`} width="720" height="720" alt={alt} loading="lazy" /></div><figcaption>{name}</figcaption></figure>)}
         </div>
+      </div>
+    </section>
+
+    <section class="uses">
+      <div class="wrap">
+        <div class="split head"><h2>{w.uses.h}</h2><p>{w.uses.p}</p></div>
+        <ol>
+          {w.uses.list.map(([time, kind, name, text]) => (
+            <li>
+              <div class="tile" aria-hidden="true">
+                <time>{time}</time>
+                {kind === 'plan' && <span class="bar"><i class="busy" style="left:17%;width:9%"></i><i class="busy" style="left:58%;width:8%"></i><i class="maybe" style="left:78%;width:8%"></i><i class="now" style="left:15%"></i></span>}
+                {kind === 'next' && <span class="bar"><i class="busy" style="left:14%;width:6%"></i><i class="busy" style="left:23%;width:9%"></i><i class="maybe" style="left:66%;width:9%"></i></span>}
+                {kind === 'fast' && <span class="bar grey"><i class="used" style="width:49%"></i><i class="fast" style="left:49%;width:13%"></i></span>}
+                {kind === 'full' && <span class="bar grey"><i class="used" style="width:87%"></i><i class="fast" style="left:87%;width:9%"></i></span>}
+                {kind === 'walk' && <img src={`${base}/images/walk.png`} width="56" height="23" alt="" />}
+                {kind === 'rain' && <span class="soon"><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0z" fill="#8fb8ff" /><path d="M12 3v16a2.5 2.5 0 0 0 5 0" fill="none" stroke="#8fb8ff" stroke-width="2" /></svg>35m</span>}
+              </div>
+              <h3>{name}</h3><p>{text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
 
@@ -235,6 +291,38 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .key .walker { flex: none; width: 60px; height: 26px; border-radius: 5px; background: #000; box-shadow: 0 0 0 3px #000; object-fit: contain; }
   .key .time { display: grid; place-items: center; background: #000; font: 600 15px Rubik, system-ui, sans-serif; box-shadow: 0 0 0 2px #39415a; }
 
+  .how { background: var(--yellow); }
+  .link { display: grid; grid-template-columns: minmax(0, 1.55fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 40px); }
+  .link figcaption { margin: 0 0 14px; text-align: left; font-size: 20px; font-weight: 600; }
+  .pc { padding: clamp(14px, 3vw, 34px) clamp(12px, 3vw, 34px) 0; border-radius: 18px; overflow: hidden; background: linear-gradient(#2d66dd, #1f51bd); }
+  .menu { width: min(100%, 540px); margin: 0 0 14px auto; padding: 7px; list-style: none; border-radius: 9px; background: #f7f8fa; color: #1c1c1f; font: 15px/1.35 'Segoe UI', system-ui, sans-serif; box-shadow: 0 10px 26px #0a1c4a66; }
+  .menu li { position: relative; padding: 6px 12px 6px 32px; }
+  .menu .off { color: #666b75; }
+  .menu .line { margin-top: 5px; padding-top: 11px; border-top: 1px solid #d5d8df; }
+  .menu .line span { position: absolute; right: 12px; }
+  .menu .on::before { content: '✓'; position: absolute; left: 12px; }
+  .task { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-inline: calc(-1 * clamp(12px, 3vw, 34px)); padding: 8px 18px; background: #e8edf7; color: #1c1c1f; font: 12px/1.3 'Segoe UI', system-ui, sans-serif; text-align: right; }
+  .task img { image-rendering: pixelated; }
+  .send { display: grid; justify-items: center; gap: 6px; font-weight: 600; }
+  .send svg { width: clamp(70px, 8vw, 110px); }
+  .cube { padding: 6% 6% 14%; border-radius: 20px; background: #1b1c20; box-shadow: inset 0 3px #45464e, 0 22px 30px -16px #6b4a0099; }
+  .cube img { display: block; border: 8px solid #000; border-radius: 4px; }
+  .does { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px clamp(20px, 3vw, 44px); margin-top: clamp(40px, 5vw, 64px); list-style: none; }
+  .does p { margin-top: 8px; }
+  .without { margin-top: 36px; }
+
+  .uses ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(36px, 4vw, 56px) clamp(24px, 3.5vw, 48px); list-style: none; }
+  .uses h3 { margin-top: 18px; }
+  .uses li p { margin-top: 8px; }
+  .tile { display: grid; grid-template-rows: auto 1fr; align-items: center; height: 148px; padding: 16px 20px 20px; border-radius: 18px; background: #000; color: #fff; }
+  .tile time { color: #ffa500; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .bar { height: 44px; border-radius: 4px; }
+  .tile .grey { background: #262b2a; }
+  .tile .used { left: 0; }
+  .tile img { width: 136px; height: 56px; image-rendering: pixelated; }
+  .soon { display: flex; align-items: center; gap: 14px; color: #8fb8ff; font-size: 40px; font-weight: 600; line-height: 1; }
+  .soon svg { width: 52px; }
+
   .who ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); list-style: none; }
   .who li a { font-size: clamp(21px, 2.1vw, 27px); font-weight: 600; line-height: 1.2; color: var(--blue); text-decoration-thickness: 2px; }
   .who li p { margin-top: 10px; }
@@ -279,7 +367,10 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     .scene { max-width: 560px; width: 100%; margin-inline: auto; }
     .head { align-items: start; }
     .sun ol, .who ul { grid-template-columns: minmax(0, 1fr); }
-    .key.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .key.four, .does, .uses ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .link { grid-template-columns: minmax(0, 1fr); }
+    .send svg { transform: rotate(90deg); margin-block: 22px; }
+    .cube { max-width: 340px; margin-inline: auto; }
     .sun li { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 18px; }
     .sun li::before { grid-row: 1 / 3; margin: 0; }
     nav { order: 3; width: 100%; margin: 0; gap: 0 20px; }
@@ -289,7 +380,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     .wrap { width: calc(100% - 40px); }
     nav { font-size: 16px; }
     .ticks b, .ticks span:nth-child(even) { display: none; }
-    .key, .key.four, .flow { grid-template-columns: minmax(0, 1fr); }
+    .key, .key.four, .flow, .does, .uses ol { grid-template-columns: minmax(0, 1fr); }
     .screens { grid-template-columns: minmax(0, 290px); justify-content: center; }
     .flow > div { border-radius: 24px 24px 0 0; }
     .flow > div + div { border-radius: 0 0 24px 24px; }

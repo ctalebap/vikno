@@ -7,8 +7,8 @@
 </p>
 
 **Vikno** (Ukrainian *вікно*, "window") is also the word for a free gap between
-meetings. It is firmware for the GeekMagic SmallTV, a small desk cube, with an
-optional Windows app that adds your calendar.
+meetings. It has two parts: firmware for the GeekMagic SmallTV, a small desk
+cube, and a Windows app that sends it your calendar, walk times and AI usage.
 
 - **One screen.** No pages to flip, no blinking, no alerts.
 - **Your day at a glance.** A strip from 06:00 to midnight shows busy and free
@@ -17,6 +17,8 @@ optional Windows app that adds your calendar.
   a gap, and how long it is.
 - **AI usage, if you want it.** Up to three accounts, such as Claude and Codex,
   with their limits and resets, or none at all.
+- **A Windows app that does the work.** It sits by the taskbar clock, merges your
+  calendars, checks the weather and reads your AI limits.
 - **Private.** Calendar links and event details stay on your computer.
 
 <p align="center">
@@ -47,7 +49,7 @@ The [install guide](docs/vikno/content/docs/install.md) has every step. See also
 [AI accounts](docs/vikno/content/docs/accounts.md) and
 [what leaves your computer](docs/vikno/content/docs/privacy.md).
 
-Without a PC the clock still shows the time and the weather.
+Without the Windows app the clock shows only the time and the weather.
 
 ## Contributing
 
