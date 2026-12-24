@@ -16,6 +16,8 @@ plane radar, Home Assistant screens or theme clocks, use smalltv-mod.
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - Libraries: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX) and
   [ArduinoJson](https://arduinojson.org/).
+- This site's typeface: [Rubik](https://github.com/googlefonts/rubik)
+  (SIL Open Font License 1.1).
 
 The [smalltv-mod credits](https://github.com/giovi321/smalltv-mod#credits-and-references)
 name the hardware research and other work behind it.

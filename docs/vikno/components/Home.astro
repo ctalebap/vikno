@@ -1,0 +1,409 @@
+---
+import '../styles/fonts.css';
+import Scene from './Scene.astro';
+import { words } from '../home';
+const { lang } = Astro.props as { lang: 'en' | 'uk' };
+const w = words[lang];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const home = base + w.path;
+const to = (page: string) => `${home}${page}/`;
+const abs = (path: string) => new URL(base + path, Astro.site).href;
+const repo = 'https://github.com/ctalebap/vikno';
+// Hours of the example day; the screen picture shows the same one.
+const day: [string, number, number][] = [['busy', 9, 10], ['busy', 11, 12], ['maybe', 13, 14], ['busy', 15, 16.5], ['maybe', 19, 20.5]];
+const at = (hour: number) => ((hour - 6) / 18) * 100;
+const ticks = [6, 9, 12, 15, 18, 21, 24];
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{w.title}</title>
+    <meta name="description" content={w.description} />
+    <meta name="theme-color" content="#ffc933" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <link rel="canonical" href={abs(w.path)} />
+    <link rel="alternate" hreflang="en" href={abs('/')} />
+    <link rel="alternate" hreflang="uk" href={abs('/uk/')} />
+    <link rel="alternate" hreflang="x-default" href={abs('/')} />
+    <meta property="og:title" content={w.title} />
+    <meta property="og:description" content={w.description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={abs(w.path)} />
+    <meta property="og:image" content={abs('/images/day.png')} />
+  </head>
+  <body>
+    <div class="hero" data-time="day">
+      <header class="wrap">
+        <a class="logo" href={home}><img src={`${base}/favicon.svg`} alt="" width="34" height="34" />Vikno</a>
+        <nav aria-label={w.nav.label}>
+          <a href={to('app')}>{w.nav.app}</a>
+          <a href={to('install')}>{w.nav.install}</a>
+          <a href={to('screen')}>{w.nav.screen}</a>
+          <a href={to('privacy')}>{w.nav.privacy}</a>
+          <a href={repo}>GitHub</a>
+        </nav>
+        <a class="lang" href={base + w.other.href} lang={w.other.lang} hreflang={w.other.lang}>{w.other.label}</a>
+      </header>
+      <main class="wrap top">
+        <div class="say">
+          <h1>{w.h1}</h1>
+          <p class="lead">{w.lead}</p>
+          <p class="go"><a class="btn" href={to('install')}>{w.install}</a><a class="btn line" href={to('screen')}>{w.read}</a></p>
+          <p class="need">{w.need}</p>
+        </div>
+        <div class="scene">
+          <Scene base={base} alt={w.scene.alt} />
+          <div class="times" role="group" aria-label={w.scene.label}>
+            <button type="button" data-set="day" aria-pressed="true">{w.scene.day}</button>
+            <button type="button" data-set="evening" aria-pressed="false">{w.scene.evening}</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <section class="who">
+      <div class="wrap">
+        <div class="split head"><h2>{w.who.h}</h2><p>{w.who.p}</p></div>
+        <ul>{w.who.list.map(([href, q, text]) => <li><a href={href}>{q}</a><p>{text}</p></li>)}</ul>
+      </div>
+    </section>
+
+    <section class="how" id="app">
+      <div class="wrap">
+        <div class="split head"><h2>{w.how.h}</h2><p>{w.how.p}</p></div>
+        <div class="link">
+          <figure>
+            <figcaption>{w.how.pc}</figcaption>
+            {/* The app's own menu, which is in English. */}
+            <div class="pc" lang="en">
+              <ul class="menu">
+                <li class="off">Claude: 5h 42% used (resets in 2h 15m) | 7d 61% used (resets in 3d 14h)</li>
+                <li class="off">Codex: 5h 71% used (resets in 2h 40m) | 7d 34% used (resets in 2d 23h)</li>
+                <li class="line">Tray bars<span>›</span></li>
+                <li class="off">Calendars: 2 · Forecast ready</li>
+                <li>Edit calendars</li>
+                <li><strong>Refresh all</strong></li>
+                <li>Open clock settings</li>
+                <li class="on">Start with Windows</li>
+                <li>Quit</li>
+              </ul>
+              <div class="task"><img src={`${base}/images/tray.png`} width="24" height="24" alt="" /><span>12:10<br />23.12.2026</span></div>
+            </div>
+          </figure>
+          <p class="send"><span>{w.how.send}</span><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 20H108M92 5l18 15-18 15" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /></svg></p>
+          <figure>
+            <figcaption>{w.how.desk}</figcaption>
+            <div class="cube"><img src={`${base}/images/day.png`} width="720" height="720" alt={w.how.alt} loading="lazy" /></div>
+          </figure>
+        </div>
+        <ul class="does">{w.how.does.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+        <p class="without"><strong>{w.how.without}</strong> <a href={to('app')}>{w.how.more}</a></p>
+      </div>
+    </section>
+
+    <section class="blue" id="day">
+      <div class="wrap">
+        <div class="split head"><h2>{w.strip.h}</h2><p>{w.strip.p}</p></div>
+        {/* Laid out like the clock: the strip, with the outdoor hint to its right. */}
+        <div class="panel day" role="img" aria-label={w.strip.alt}>
+          <div>
+            <div class="bar">
+              <i class="past" style={`width:${at(12.17)}%`}></i>
+              {day.map(([kind, from, till]) => <i class:list={[kind, { done: till <= 12 }]} style={`left:${at(from)}%;width:${at(till) - at(from)}%`}></i>)}
+              <i class="now" style={`left:${at(12.17)}%`}></i>
+            </div>
+            <div class="ticks">{ticks.map((t) => <span style={`left:${at(t)}%`}>{String(t).padStart(2, '0')}<b>:00</b></span>)}</div>
+          </div>
+          <img src={`${base}/images/walk.png`} width="56" height="23" alt="" />
+        </div>
+        <dl class="key four">
+          <div><dt><img class="walker" src={`${base}/images/walk.png`} width="56" height="23" alt="" />{w.strip.walk[0]}</dt><dd>{w.strip.walk[1]}</dd></div>
+          {([['busy', w.strip.busy], ['maybe', w.strip.maybe], ['free', w.strip.free]] as const).map(([kind, [name, text]]) => <div><dt><i class={kind}></i>{name}</dt><dd>{text}</dd></div>)}
+        </dl>
+      </div>
+    </section>
+
+    <section class="ink" id="ai">
+      <div class="wrap">
+        <div class="split head"><h2>{w.ai.h}</h2><div><p>{w.ai.p}</p><p><a href={to('accounts')}>{w.ai.more}</a></p></div></div>
+        <div class="panel usage" role="img" aria-label={w.ai.alt}>
+          {/* Used, and how much of the window has passed, in percent. */}
+          {([['5h', 42, 55, '2h15m', w.ai.rows[0]], ['7d', 61, 49, '3d14h', w.ai.rows[1]]] as const).map(([win, used, passed, reset, name]) => (
+            <div><small>{name}</small><b>{win}</b><strong>{used}%</strong><span class="bar"><i class="used" style={`width:${Math.min(used, passed)}%`}></i>{used > passed && <i class="fast" style={`left:${passed}%;width:${used - passed}%`}></i>}</span><em>{reset}</em></div>
+          ))}
+        </div>
+        <dl class="key">
+          <div><dt><i class="used"></i>{w.ai.used[0]}</dt><dd>{w.ai.used[1]}</dd></div>
+          <div><dt><i class="fast"></i>{w.ai.fast[0]}</dt><dd>{w.ai.fast[1]}</dd></div>
+          <div><dt><i class="time">2h</i>{w.ai.reset[0]}</dt><dd>{w.ai.reset[1]}</dd></div>
+        </dl>
+        <h3 class="sub">{w.ai.layouts}</h3>
+        <div class="screens">
+          {w.ai.list.map(([file, name, alt]) => <figure><div><img src={`${base}/images/${file}.png`} width="720" height="720" alt={alt} loading="lazy" /></div><figcaption>{name}</figcaption></figure>)}
+        </div>
+      </div>
+    </section>
+
+    <section class="uses">
+      <div class="wrap">
+        <div class="split head"><h2>{w.uses.h}</h2><p>{w.uses.p}</p></div>
+        <ol>
+          {w.uses.list.map(([time, kind, name, text]) => (
+            <li>
+              <div class="tile" aria-hidden="true">
+                <time>{time}</time>
+                {kind === 'plan' && <span class="bar"><i class="busy" style="left:17%;width:9%"></i><i class="busy" style="left:58%;width:8%"></i><i class="maybe" style="left:78%;width:8%"></i><i class="now" style="left:15%"></i></span>}
+                {kind === 'next' && <span class="bar"><i class="busy" style="left:14%;width:6%"></i><i class="busy" style="left:23%;width:9%"></i><i class="maybe" style="left:66%;width:9%"></i></span>}
+                {kind === 'fast' && <span class="bar grey"><i class="used" style="width:49%"></i><i class="fast" style="left:49%;width:13%"></i></span>}
+                {kind === 'full' && <span class="bar grey"><i class="used" style="width:87%"></i><i class="fast" style="left:87%;width:9%"></i></span>}
+                {kind === 'walk' && <img src={`${base}/images/walk.png`} width="56" height="23" alt="" />}
+                {kind === 'rain' && <span class="soon"><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0z" fill="#8fb8ff" /><path d="M12 3v16a2.5 2.5 0 0 0 5 0" fill="none" stroke="#8fb8ff" stroke-width="2" /></svg>35m</span>}
+              </div>
+              <h3>{name}</h3><p>{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section id="walk">
+      <div class="wrap split real">
+        <div><h2>{w.walk.h}</h2><p>{w.walk.p}</p><p>{w.walk.p2}</p><h2 class="next">{w.calm.h}</h2><p>{w.calm.p}</p></div>
+        <img src={`${base}/images/clock.webp`} width="1110" height="1320" alt={w.photo} loading="lazy" />
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="split head"><h2>{w.privacy.h}</h2><p>{w.privacy.p}</p></div>
+        <div class="flow">
+          {[w.privacy.a, w.privacy.b].map(([name, items]) => <div><h3>{name}</h3><ul>{(items as string[]).map((i) => <li>{i}</li>)}</ul></div>)}
+        </div>
+        <p class="after">{w.privacy.note} <a href={to('privacy')}>{w.privacy.more}</a></p>
+      </div>
+    </section>
+
+    <section class="blue" id="device">
+      <div class="wrap">
+        <div class="split head"><h2>{w.device.h}</h2><p>{w.device.p}</p></div>
+        <div class="split">
+          <div>
+            <dl class="spec">{w.device.spec.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+            <p class="go"><a class="btn pale" href="https://geekmagic.cc/products/smalltv-ultra/">{w.device.buy}</a><a class="btn line" href={to('device')}>{w.device.more}</a></p>
+          </div>
+          <ul class="notes">{w.device.notes.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sun">
+      <div class="wrap">
+        <h2>{w.steps.h}</h2>
+        <ol>{w.steps.list.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ol>
+        <div class="end"><a class="btn" href={to('install')}>{w.steps.cta}</a><p>{w.steps.note}</p></div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap split">
+        <div><p class="logo"><img src={`${base}/favicon.svg`} alt="" width="34" height="34" />Vikno</p><p>{w.foot.name}</p></div>
+        <div>
+          <p class="links"><a href={to('settings')}>{w.foot.settings}</a><a href={to('building')}>{w.foot.building}</a><a href={to('credits')}>{w.foot.credits}</a><a href={repo}>GitHub</a></p>
+          <p>{w.foot.license}</p>
+        </div>
+      </div>
+    </footer>
+    <script is:inline>
+      {
+        const hero = document.querySelector('.hero');
+        const buttons = [...hero.querySelectorAll('[data-set]')];
+        for (const b of buttons) b.addEventListener('click', () => {
+          hero.dataset.time = b.dataset.set;
+          for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
+        });
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root { color-scheme: light; --ink: #15233f; --yellow: #ffc933; --blue: #1f51bd; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.55 Rubik, system-ui, sans-serif; overflow-x: clip; }
+  h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+  h1, h2 { font-weight: 700; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
+  h1 { font-size: clamp(38px, 5vw, 64px); }
+  h2 { font-size: clamp(29px, 3.4vw, 44px); }
+  h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  a { color: inherit; text-underline-offset: .2em; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+  img { max-width: 100%; height: auto; }
+  .wrap { width: min(1200px, 100% - max(40px, 9vw)); margin-inline: auto; }
+  section { padding-block: clamp(56px, 8vw, 112px); }
+  .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px clamp(32px, 7vw, 100px); }
+  .split p { max-width: 34em; }
+  .split p + p, h2 + p { margin-top: 16px; }
+  .head { align-items: end; margin-bottom: clamp(36px, 5vw, 64px); }
+
+  .hero { --wall: var(--yellow); --wall2: #e9ad10; --text: var(--ink); --frame: #fff; --sill: #fff; --shade: #dfe3ec; --sky1: #4f93ee; --sky2: #cfe6ff; --cloud: #fff; --hill1: #9fbfe6; --hill2: #7fae8c; --hill3: #5d9468; --house: #f7efe2; --lamp: #35507e; --path: #ead9ae; --trunk: #6b4a35; --fir: #2f7d4f; --fir2: #23663f; --wire: #1c5434; --star: #ffd84a; background: var(--wall); color: var(--text); padding-bottom: clamp(40px, 5vw, 72px); }
+  .hero[data-time='evening'] { --wall: #14275a; --wall2: #0c1a40; --text: #fff; --frame: #d5dcf0; --sill: #c5cee8; --shade: #98a5c9; --sky1: #0a1231; --sky2: #40518f; --cloud: #51619b; --hill1: #2f3f77; --hill2: #213063; --hill3: #172450; --house: #101a3d; --lamp: #ffc933; --path: #3a4a80; --trunk: #1c1a2c; --fir: #1d5a45; --fir2: #154636; --wire: #0e3327; --star: #ffe88f; }
+  .hero svg { display: block; width: 100%; height: auto; }
+  .hero image { image-rendering: auto; }
+  .stars, .moon, .glow, .s-eve, .hero[data-time='evening'] :is(.sun, .walker, .s-day) { display: none; }
+  .hero[data-time='evening'] :is(.stars, .moon, .glow, .s-eve) { display: inline; }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 28px; padding-block: 20px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; text-decoration: none; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 24px; margin-left: auto; }
+  nav a, .links a { display: inline-block; padding-block: 10px; text-decoration: none; font-weight: 500; }
+  nav a:hover, .links a:hover { text-decoration: underline; }
+  .lang { padding: 9px 16px; border: 2px solid; border-radius: 12px; text-decoration: none; font-weight: 500; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: clamp(28px, 5vw, 72px); padding-top: clamp(12px, 2vw, 28px); }
+  .lead { margin-top: 22px; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; max-width: 30em; }
+  .go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .btn { display: inline-flex; align-items: center; min-height: 52px; padding: 10px 24px; border: 2px solid var(--ink); border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; }
+  .btn:hover { background: #22386a; }
+  .btn.line { background: none; color: inherit; border-color: currentColor; }
+  .btn.line:hover { background: #ffffff40; }
+  .hero[data-time='evening'] .btn:not(.line) { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  .need { margin-top: 20px; font-size: 15px; }
+  .times { display: flex; width: fit-content; margin: 18px auto 0; padding: 4px; border-radius: 14px; background: var(--wall2); }
+  .times button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: none; color: inherit; font: 500 16px Rubik, system-ui, sans-serif; cursor: pointer; }
+  .times [aria-pressed='true'] { background: #fff; color: #15233f; }
+
+  .real { align-items: center; }
+  .real img { display: block; width: min(100%, 500px); margin-inline: auto; }
+  .next { margin-top: clamp(40px, 5vw, 64px); }
+
+  .blue { background: var(--blue); color: #fff; }
+  .panel { background: #000; border-radius: 22px; padding: clamp(16px, 3vw, 36px); }
+  .panel.day { display: grid; grid-template-columns: minmax(0, 1fr) clamp(76px, 17vw, 210px); gap: clamp(10px, 2vw, 26px); }
+  .panel img, .walker { image-rendering: pixelated; }
+  .panel.day > img { width: 100%; height: clamp(64px, 11vw, 140px); object-fit: contain; }
+  .bar { position: relative; height: clamp(64px, 11vw, 140px); overflow: hidden; border-radius: 6px; background: #30354a; }
+  .bar i { position: absolute; inset-block: 0; }
+  .past { left: 0; background: #1b1d28; }
+  .busy { background: #7aa5f0; }
+  .maybe { background: repeating-linear-gradient(90deg, #f3a878 0 7px, #97401c 7px 14px); }
+  .free { background: #30354a; }
+  .used { background: #de7755; }
+  .fast { background: #ffee00; }
+  .done { opacity: .45; }
+  .now { width: 5px; margin-left: -2px; background: #fff; }
+  .ticks { position: relative; height: 24px; margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; }
+  .ticks span:last-child { transform: translateX(-100%); }
+  .ticks b { font-weight: inherit; }
+  .key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px clamp(20px, 4vw, 56px); margin-top: 44px; }
+  .key dt { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; }
+  .key dt i { flex: none; width: 34px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 3px #0b1020; }
+  .key dd { margin-top: 6px; }
+  .key.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .key .walker { flex: none; width: 60px; height: 26px; border-radius: 5px; background: #000; box-shadow: 0 0 0 3px #000; object-fit: contain; }
+  .key .time { display: grid; place-items: center; background: #000; font: 600 15px Rubik, system-ui, sans-serif; box-shadow: 0 0 0 2px #39415a; }
+
+  .how { background: var(--yellow); }
+  .link { display: grid; grid-template-columns: minmax(0, 1.55fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 40px); }
+  .link figcaption { margin: 0 0 14px; text-align: left; font-size: 20px; font-weight: 600; }
+  .pc { padding: clamp(14px, 3vw, 34px) clamp(12px, 3vw, 34px) 0; border-radius: 18px; overflow: hidden; background: linear-gradient(#2d66dd, #1f51bd); }
+  .menu { width: min(100%, 540px); margin: 0 0 14px auto; padding: 7px; list-style: none; border-radius: 9px; background: #f7f8fa; color: #1c1c1f; font: 15px/1.35 'Segoe UI', system-ui, sans-serif; box-shadow: 0 10px 26px #0a1c4a66; }
+  .menu li { position: relative; padding: 6px 12px 6px 32px; }
+  .menu .off { color: #666b75; }
+  .menu .line { margin-top: 5px; padding-top: 11px; border-top: 1px solid #d5d8df; }
+  .menu .line span { position: absolute; right: 12px; }
+  .menu .on::before { content: '✓'; position: absolute; left: 12px; }
+  .task { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-inline: calc(-1 * clamp(12px, 3vw, 34px)); padding: 8px 18px; background: #e8edf7; color: #1c1c1f; font: 12px/1.3 'Segoe UI', system-ui, sans-serif; text-align: right; }
+  .task img { image-rendering: pixelated; }
+  .send { display: grid; justify-items: center; gap: 6px; font-weight: 600; }
+  .send svg { width: clamp(70px, 8vw, 110px); }
+  .cube { padding: 6% 6% 14%; border-radius: 20px; background: #1b1c20; box-shadow: inset 0 3px #45464e, 0 22px 30px -16px #6b4a0099; }
+  .cube img { display: block; border: 8px solid #000; border-radius: 4px; }
+  .does { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px clamp(20px, 3vw, 44px); margin-top: clamp(40px, 5vw, 64px); list-style: none; }
+  .does p { margin-top: 8px; }
+  .without { margin-top: 36px; }
+
+  .uses ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(36px, 4vw, 56px) clamp(24px, 3.5vw, 48px); list-style: none; }
+  .uses h3 { margin-top: 18px; }
+  .uses li p { margin-top: 8px; }
+  .tile { display: grid; grid-template-rows: auto 1fr; align-items: center; height: 148px; padding: 16px 20px 20px; border-radius: 18px; background: #000; color: #fff; }
+  .tile time { color: #ffa500; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .bar { height: 44px; border-radius: 4px; }
+  .tile .grey { background: #262b2a; }
+  .tile .used { left: 0; }
+  .tile img { width: 136px; height: 56px; image-rendering: pixelated; }
+  .soon { display: flex; align-items: center; gap: 14px; color: #8fb8ff; font-size: 40px; font-weight: 600; line-height: 1; }
+  .soon svg { width: 52px; }
+
+  .spec > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 16px; padding-block: 13px; border-bottom: 1px solid #ffffff40; font-size: clamp(17px, 1.6vw, 20px); }
+  .spec dd { font-weight: 600; }
+  .btn.pale { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  .btn.pale:hover { background: #ffd766; }
+  .notes { list-style: none; }
+  .notes li + li { margin-top: 26px; }
+  .notes p { margin-top: 6px; }
+
+  .who ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); list-style: none; }
+  .who li a { font-size: clamp(21px, 2.1vw, 27px); font-weight: 600; line-height: 1.2; color: var(--blue); text-decoration-thickness: 2px; }
+  .who li p { margin-top: 10px; }
+
+  .usage > div { display: grid; grid-template-columns: auto minmax(3.2em, auto) minmax(0, 1fr) minmax(3.6em, auto); align-items: center; gap: 6px clamp(10px, 2.5vw, 32px); font-size: clamp(19px, 3.6vw, 46px); font-variant-numeric: tabular-nums; }
+  .usage > div + div { margin-top: clamp(20px, 3vw, 34px); }
+  .usage small { grid-column: 1 / -1; font-size: 16px; color: #c3cbe0; }
+  .usage b { font-weight: 600; color: #ee8b69; }
+  .usage strong { font-weight: 600; text-align: right; }
+  .usage em { font-style: normal; font-weight: 600; }
+  .usage .bar { height: clamp(34px, 6vw, 76px); background: #262b2a; }
+  .usage .used { left: 0; }
+  .sub { margin: clamp(48px, 6vw, 80px) 0 28px; font-size: clamp(22px, 2.2vw, 28px); }
+
+  .ink { background: #10182b; color: #fff; }
+  .screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3.5vw, 48px); }
+  .screens div { padding: 6%; border-radius: 12%/12%; background: #000; border: clamp(6px, .8vw, 11px) solid #39415a; }
+  .screens img { display: block; }
+  figcaption { margin-top: 16px; text-align: center; font-weight: 500; }
+
+  .flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow > div { padding: clamp(24px, 4vw, 48px); background: var(--yellow); border-radius: 24px 0 0 24px; }
+  .flow > div + div { background: var(--blue); color: #fff; border-radius: 0 24px 24px 0; }
+  .flow ul { margin-top: 18px; list-style: none; font-size: clamp(18px, 2vw, 23px); line-height: 1.35; }
+  .flow li + li { margin-top: 10px; }
+  .after { margin-top: 24px; }
+
+  .sun { background: var(--yellow); }
+  .sun ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 56px); margin-top: clamp(32px, 4vw, 52px); list-style: none; counter-reset: s; }
+  .sun li { counter-increment: s; }
+  .sun li::before { content: counter(s); display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 18px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 24px; font-weight: 700; }
+  .sun li p { margin-top: 8px; }
+  .end { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 32px; margin-top: 44px; }
+  .end p { flex: 1 1 320px; max-width: 38em; }
+
+  footer { padding-block: 52px; background: var(--ink); color: #fff; font-size: 16px; }
+  .links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: 8px; }
+  footer .links a { padding-block: 8px; }
+
+  @media (max-width: 860px) {
+    .top, .split { grid-template-columns: minmax(0, 1fr); }
+    .scene { max-width: 560px; width: 100%; margin-inline: auto; }
+    .head { align-items: start; }
+    .sun ol, .who ul { grid-template-columns: minmax(0, 1fr); }
+    .key.four, .does, .uses ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .link { grid-template-columns: minmax(0, 1fr); }
+    .send svg { transform: rotate(90deg); margin-block: 22px; }
+    .cube { max-width: 340px; margin-inline: auto; }
+    .sun li { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 18px; }
+    .sun li::before { grid-row: 1 / 3; margin: 0; }
+    nav { order: 3; width: 100%; margin: 0; gap: 0 20px; }
+    .lang { margin-left: auto; }
+  }
+  @media (max-width: 560px) {
+    .wrap { width: calc(100% - 40px); }
+    nav { font-size: 16px; }
+    .ticks b, .ticks span:nth-child(even) { display: none; }
+    .key, .key.four, .flow, .does, .uses ol { grid-template-columns: minmax(0, 1fr); }
+    .screens { grid-template-columns: minmax(0, 290px); justify-content: center; }
+    .flow > div { border-radius: 24px 24px 0 0; }
+    .flow > div + div { border-radius: 0 0 24px 24px; }
+  }
+</style>

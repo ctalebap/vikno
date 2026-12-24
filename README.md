@@ -1,14 +1,14 @@
 <h1 align="center">Vikno</h1>
 
-<p align="center">A quiet desk display for people who manage their own time.</p>
+<p align="center">A quiet desk display for people who work on their own schedule and use AI all day.</p>
 
 <p align="center">
-  <img src="docs/vikno/public/images/day.png" alt="The Vikno screen: time, weather, the day's calendar, a 45-minute walk hint and two AI accounts" width="360">
+  <img src="docs/vikno/public/images/clock.webp" alt="A SmallTV running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts" width="420">
 </p>
 
 **Vikno** (Ukrainian *вікно*, "window") is also the word for a free gap between
-meetings. It is firmware for the GeekMagic SmallTV, a small desk cube, with an
-optional Windows app that adds your calendar.
+meetings. It has two parts: firmware for the GeekMagic SmallTV, a small desk
+cube, and a Windows app that sends it your calendar, walk times and AI usage.
 
 - **One screen.** No pages to flip, no blinking, no alerts.
 - **Your day at a glance.** A strip from 06:00 to midnight shows busy and free
@@ -17,20 +17,32 @@ optional Windows app that adds your calendar.
   a gap, and how long it is.
 - **AI usage, if you want it.** Up to three accounts, such as Claude and Codex,
   with their limits and resets, or none at all.
+- **A Windows app that does the work.** It sits by the taskbar clock, merges your
+  calendars, checks the weather and reads your AI limits.
 - **Private.** Calendar links and event details stay on your computer.
 
 <p align="center">
+  <img src="docs/vikno/public/images/day.png" alt="The screen at midday, with a 45-minute walk hint and two accounts" width="240">
   <img src="docs/vikno/public/images/calm.png" alt="The screen without AI accounts" width="240">
   <img src="docs/vikno/public/images/tomorrow.png" alt="The evening screen, showing tomorrow" width="240">
   <img src="docs/vikno/public/images/three.png" alt="The screen with three accounts" width="240">
 </p>
 
-The pictures are drawn by the clock's own code, with example data.
+The four screen pictures are drawn by the clock's own code, with example data.
 
 ## Get started
 
 You need a GeekMagic SmallTV with an ESP8266. The SmallTV-ultra has the same
 hardware but has not been tested. The ESP32 models do not work with Vikno.
+
+| Chip | Memory | Screen | Wi-Fi |
+| --- | --- | --- | --- |
+| ESP8266 | 4 MB flash | 1.54″, 240 × 240, ST7789 | 2.4 GHz |
+
+The maker's page for the current model is
+[GeekMagic SmallTV Ultra](https://geekmagic.cc/products/smalltv-ultra/). I earn nothing
+from this link. The hardware may change under the same name and stop being compatible,
+so [check the specification](docs/vikno/content/docs/device.md) before you buy.
 
 1. Download `vikno-firmware.bin` from [Releases](https://github.com/ctalebap/vikno/releases)
    and upload it at `http://<clock address>/update`. This replaces the stock
@@ -46,7 +58,7 @@ The [install guide](docs/vikno/content/docs/install.md) has every step. See also
 [AI accounts](docs/vikno/content/docs/accounts.md) and
 [what leaves your computer](docs/vikno/content/docs/privacy.md).
 
-Without a PC the clock still shows the time and the weather.
+Without the Windows app the clock shows only the time and the weather.
 
 ## Contributing
 

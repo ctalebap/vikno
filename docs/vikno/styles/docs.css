@@ -1,0 +1,25 @@
+@import './fonts.css';
+
+:root {
+  --sl-font: 'Rubik';
+  --sl-color-accent-low: #1c2f5e;
+  --sl-color-accent: #3f74e6;
+  --sl-color-accent-high: #c3d5ff;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dbe6ff;
+  --sl-color-accent: #1f51bd;
+  --sl-color-accent-high: #16336f;
+}
+.header { border-bottom-color: transparent; background: #ffc933; }
+.header .site-title, .header .social-icons a, .header starlight-lang-select label, .header starlight-theme-select label { color: #15233f; }
+.header .right-group select, .header .right-group select:hover { color: #15233f; }
+.header .right-group option { color: initial; background: initial; }
+.site-title img { height: 1.7rem; }
+.sl-markdown-content h2 { margin-top: 2.4em; }
+/* The screens look like the clock. */
+.sl-markdown-content img[src*='/images/'] { border-radius: 22px; }
+.sl-markdown-content img[src*='/images/']:not([src*='settings']) {
+  width: 340px; padding: 16px; background: #000; box-shadow: 0 0 0 7px #2b3040, 0 18px 34px -12px #0007; margin: 2rem 7px 2.6rem;
+}
+.sl-markdown-content img[src*='settings'] { max-height: 560px; width: auto; border: 1px solid var(--sl-color-gray-5); }

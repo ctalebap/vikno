@@ -3,13 +3,14 @@ title: Install Vikno
 description: Put Vikno on a GeekMagic SmallTV and add the Windows tray app.
 ---
 
-Vikno has two parts: the firmware on the clock, and an optional Windows tray app
-that adds your calendar, walk suggestions and AI usage. Without the tray app the
-clock still shows the time and the weather.
+Vikno has two parts: the firmware on the clock, and a [Windows app](/vikno/app/)
+that adds your calendar, walk suggestions and AI usage. Set up both: without the
+app, the clock shows only the time and the weather.
 
 You need a GeekMagic SmallTV with an ESP8266 and a 2.4 GHz Wi-Fi network. The
 SmallTV-ultra has the same hardware, but Vikno has been tested only on the plain
-SmallTV. The ESP32 models do not work with it.
+SmallTV. The ESP32 models do not work with it. [Which clock to buy](/vikno/device/)
+shows how to check yours.
 
 ## 1. Put the firmware on the clock
 
@@ -37,7 +38,7 @@ If the clock already runs smalltv-mod, upload the file on its **System** tab.
 3. The clock shows **SET UP AT** and an address. Open it in a browser and search
    for your city. This sets the weather, the time zone and the walk times.
 
-## 3. Add the tray app (Windows)
+## 3. Add the Windows app
 
 You need Python 3.10 or newer. If you do not have it:
 
