@@ -473,7 +473,7 @@ function saveWifi(){var o=collectNetwork();
 // password
 function authShow(a){var set=!!a.passSet;sv('authUser',a.user||'admin');sv('authPass','');sv('authPass2','');
  $('authRemoveBtn').hidden=!set;
- $('authState').textContent=set?'A password is set.':'No password is set. Anyone on your network can open this page.';
+ $('authState').textContent=set?'A password is set.':'No password is set. Anyone on your network can change these settings or the firmware. Set one if you share your network.';
  $('exportHint').textContent=set?'The file contains your Wi-Fi passwords. Keep it private.':'The file leaves out Wi-Fi passwords unless you set a password for this page.'}
 function savePassword(){var p=gv('authPass');
  if(!p){toast('Type a new password first');return}

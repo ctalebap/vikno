@@ -414,6 +414,10 @@ jobs:
       # previous tag, so a release is never published blank. Editing the release
       # afterwards to write proper notes keeps whatever you put there: the action
       # only sets the body when it creates the release.
+      # So that a download can be checked before it goes on a clock.
+      - name: Write checksums
+        run: cd dist && sha256sum vikno-firmware.bin smalltv-mod-loader.bin > SHA256SUMS.txt
+
       - name: Attach to release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
         with:
@@ -421,4 +425,6 @@ jobs:
           files: |
             dist/vikno-firmware.bin
             dist/smalltv-mod-loader.bin
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
           generate_release_notes: true

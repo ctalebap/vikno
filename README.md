@@ -60,11 +60,14 @@ The [install guide](docs/vikno/content/docs/install.md) has every step. See also
 
 Without the Windows app the clock shows only the time and the weather.
 
+The clock has no password at first. On a shared network,
+[set one](docs/vikno/content/docs/privacy.md#on-your-own-network).
+
 ## Contributing
 
 Bug reports and ideas are welcome. The [contributor guide](CONTRIBUTING.md) says
 what fits, and [Building from source](docs/vikno/content/docs/building.md) how to
-try a change.
+try a change. Report a security problem [in private](SECURITY.md).
 
 ## Credits
 
@@ -74,7 +77,7 @@ clocks, use smalltv-mod; the source of those features is still here, but the
 Vikno firmware leaves them out.
 
 - The dashboard and the Codex reader began in [SmallTV-ultra-mod](https://github.com/msdxlab/SmallTV-ultra-mod)
-- The Claude reader is based on [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon)
+- The Claude reader began with [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon)
 - Weather data by [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - Libraries: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX), [ArduinoJson](https://arduinojson.org/)
 - [smalltv-mod's own credits](https://github.com/giovi321/smalltv-mod#credits-and-references) name the hardware research behind it

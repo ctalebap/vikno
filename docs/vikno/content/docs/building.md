@@ -3,7 +3,7 @@ title: Building from source
 description: Build the Vikno firmware and run the tray app from a checkout.
 ---
 
-You need Windows, Python 3.10 or newer, Node.js and
+You need Windows, Python 3.11 or newer, Node.js and
 [PlatformIO](https://platformio.org/). Then, from the project folder:
 
 ```powershell

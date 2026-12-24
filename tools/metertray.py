@@ -224,7 +224,7 @@ def main():
     target.add_argument("--clock", help="Clock hostname or IP address")
     target.add_argument("--find", action="store_true", help="List the clocks on this network and exit")
     parser.add_argument("--claude", action="store_true",
-                        help="Read Claude usage with the Claude Code sign-in")
+                        help="Read Claude usage from Claude Code on this computer")
     parser.add_argument("--claude-bin", type=Path,
                         help="Directory containing the native Claude Code executable")
     parser.add_argument("--no-codex", action="store_true", help="Do not read Codex usage")

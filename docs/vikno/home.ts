@@ -28,7 +28,7 @@ const en = {
     does: [
       ['Merges your calendars', 'Google Calendar or any other calendar with an iCalendar link. Work and personal ones become one strip.'],
       ['Finds time to go out', 'It checks rain, wind, temperature and daylight against your next busy event.'],
-      ['Reads your AI limits', 'Claude and Codex, through the sign-ins already on your computer. Antigravity is experimental.'],
+      ['Reads your AI limits', 'Claude Code and Codex on your computer report them. Antigravity is experimental.'],
       ['Has the details', 'The icon shows your usage too. Click it with the right button for exact numbers.'],
     ],
     without: 'Without the app, the clock shows only the time and the weather.', more: 'More about the Windows app',
@@ -83,7 +83,7 @@ const en = {
   steps: {
     h: 'Set it up in three steps',
     list: [['Put Vikno on the clock', 'Upload one file on the clock’s own update page. It replaces the original firmware.'], ['Connect it to Wi-Fi', 'Choose your network on your phone, then search for your city.'], ['Add the Windows app', 'It finds the clock and asks which AI accounts to show. Then you paste in your calendar links.']],
-    note: 'The app needs Windows and Python 3.10 or newer; the guide shows how to add Python. The ESP32 models do not work with Vikno.',
+    note: 'The app needs Windows and Python 3.11 or newer; the guide shows how to add Python. The ESP32 models do not work with Vikno.',
     cta: 'Open the install guide',
   },
   foot: {
@@ -121,7 +121,7 @@ const uk: typeof en = {
     does: [
       ['Об’єднує календарі', 'Google Календар або будь-який інший із посиланням iCalendar. Робочі й особисті події стають однією смужкою.'],
       ['Знаходить час вийти', 'Зіставляє дощ, вітер, температуру й світловий день із вашою наступною справою.'],
-      ['Читає ліміти ШІ', 'Claude і Codex — через вхід, який уже є на комп’ютері. Antigravity — експериментально.'],
+      ['Читає ліміти ШІ', 'Їх повідомляють Claude Code і Codex на вашому комп’ютері. Antigravity — експериментально.'],
       ['Показує подробиці', 'Використання видно і на значку. Клацніть його правою кнопкою, щоб побачити точні числа.'],
     ],
     without: 'Без застосунку годинник показує лише час і погоду.', more: 'Докладніше про застосунок',
@@ -176,7 +176,7 @@ const uk: typeof en = {
   steps: {
     h: 'Три кроки до запуску',
     list: [['Встановіть Vikno на годинник', 'Завантажте один файл на сторінці оновлення годинника. Він замінить оригінальну прошивку.'], ['Під’єднайте його до Wi-Fi', 'Виберіть мережу на телефоні, а потім знайдіть своє місто.'], ['Додайте застосунок для Windows', 'Він знайде годинник і запитає, які акаунти ШІ показувати. Далі вставте посилання на свої календарі.']],
-    note: 'Для застосунку потрібні Windows і Python 3.10 або новіший; як його встановити, сказано в інструкції. Моделі на ESP32 із Vikno не працюють.',
+    note: 'Для застосунку потрібні Windows і Python 3.11 або новіший; як його встановити, сказано в інструкції. Моделі на ESP32 із Vikno не працюють.',
     cta: 'Відкрити інструкцію',
   },
   foot: {

@@ -40,7 +40,7 @@ If the clock already runs smalltv-mod, upload the file on its **System** tab.
 
 ## 3. Add the Windows app
 
-You need Python 3.10 or newer. If you do not have it:
+You need Python 3.11 or newer. If you do not have it:
 
 ```powershell
 winget install Python.Python.3.13
@@ -56,11 +56,17 @@ To add calendars, right-click the Vikno icon in the notification area, choose
 Calendar the link is under the calendar's settings, **Secret address in iCal
 format**. Anyone with that link can read the calendar, so do not share it.
 
-Set a password for the clock's page only after the tray app has run once. With
-a password set, the app keeps using the last location it read.
-
 The app starts when you sign in. To change that, right-click its icon and
 untick **Start with Windows**. You can then open **Vikno** from the Start menu.
+
+### Set a password for the clock
+
+At first the clock has no password: anyone on your network can open its page,
+change its settings or replace its firmware. At home that may be fine. On a shared
+network, open the page, choose **System** and set a **Password**.
+
+Do this after the app has run once. With a password set, the app keeps using the
+last location it read.
 
 ### Update or remove it
 
@@ -77,9 +83,8 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 
 - The tray app reads your calendars on the computer. The clock receives only
   free and busy times and a walk hint, without titles or attendees.
-- Claude usage is read from Anthropic with the Claude Code sign-in on this
-  computer. Codex usage comes from the Codex app. The clock receives percentages
-  and reset times.
+- Claude usage comes from Claude Code and Codex usage from the Codex app, both on
+  this computer. The clock receives percentages and reset times.
 - Antigravity usage is experimental and off unless you choose it. Its own `agy`
   tool asks Google for it, with its own sign-in.
 - The clock and the tray app send your location to Open-Meteo for the weather.
@@ -89,6 +94,12 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 - **No clock found:** connect the computer and the clock to the same network, or
   pass the address: `tools\install-tray.cmd -Clock 192.0.2.10`.
 - **No readings:** look in `%USERPROFILE%\.vikno\meters.log`.
+- **No Claude readings:** run `claude` in a terminal, then `/usage`. If it shows no
+  limits, sign in or update Claude Code, and choose **Refresh all**.
+- **An event not readable:** the calendar line in the app's menu says so when an
+  event has broken times or repeats more than about once an hour. The rest of the
+  calendar still shows, but the walk hint stays off, because that event could be a
+  meeting.
 - **No Antigravity readings:** run `agy usage` in a terminal. It must be version
   1.5.22 or newer and signed in; `agy login` signs in. Then choose **Refresh all**.
   After a failure the app waits longer each time, up to six hours.

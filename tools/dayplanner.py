@@ -5,6 +5,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import sys
 import threading
 import time
 from zoneinfo import ZoneInfo
@@ -12,6 +13,8 @@ from zoneinfo import ZoneInfo
 import httpx
 from icalendar import Calendar
 import recurring_ical_events
+
+from helpers import run_program
 
 
 FEEDS = Path.home() / ".smalltv-calendars.txt"
@@ -21,6 +24,11 @@ FIELDS = ("apparent_temperature", "wind_speed_10m", "wind_gusts_10m",
           "precipitation_probability", "precipitation", "cloud_cover", "is_day")
 CALENDAR_LIFETIME = 6 * 3600  # Seconds to reuse the last good copy of a feed.
 FORECAST_LIFETIME = 3 * 3600
+FEED_LIMIT = 30_000_000   # bytes
+FEED_SECONDS = 60         # for a whole download
+READ_SECONDS = 30         # to read one calendar
+# Anyone can send an invitation. These parts decide when an event happens.
+TIMES = {"DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"}
 WALK_FEELS = (-10, 26)
 EVENING_HOUR = 18  # Earliest switch to tomorrow, once today's events are over.
 LATE_HOUR = 21     # Switch time on a day without timed events.
@@ -57,34 +65,124 @@ def local_time(value, zone):
     return value.astimezone(zone)
 
 
-def intervals(raw, now, address):
+def download(client, url):
+    """A calendar over HTTPS only: its link is a secret, and a redirect must not expose it."""
+    deadline = time.monotonic() + FEED_SECONDS
+    request = client.build_request("GET", url)
+    for _ in range(6):
+        if request.url.scheme != "https":
+            raise ValueError("Not an HTTPS address")
+        response = client.send(request, stream=True)
+        try:
+            request = response.next_request
+            if request is None:
+                response.raise_for_status()
+                body = bytearray()
+                for part in response.iter_bytes():
+                    body += part
+                    if len(body) > FEED_LIMIT or time.monotonic() > deadline:
+                        raise ValueError("The calendar is too large or too slow")
+                return bytes(body)
+        finally:
+            response.close()
+    raise ValueError("Too many redirects")
+
+
+def readable(event):
+    """Whether an event has usable times and repeats at most about once an hour."""
+    if "DTSTART" not in event or any(name in TIMES for name, _ in event.errors):
+        return False
+    rules = event.get("RRULE", [])
+    for rule in rules if isinstance(rules, list) else [rules]:
+        times = 1
+        for part in ("BYHOUR", "BYMINUTE", "BYSECOND"):
+            times *= max(1, len(rule.get(part, [])))
+        if str(rule.get("FREQ", [""])[0]).upper() in ("SECONDLY", "MINUTELY", "HOURLY") or times > 24:
+            return False
+    return True
+
+
+def may_matter(event, start):
+    """Whether an unreadable event could be today or tomorrow."""
+    if "RRULE" in event or "RDATE" in event:
+        return True
+    try:
+        begin = event.decoded("DTSTART")
+        begin = begin.date() if isinstance(begin, datetime) else begin
+        return abs((begin - start.date()).days) <= 2
+    except Exception:
+        return True
+
+
+def read_events(raw, now, address):
+    """The timed events of today and tomorrow, and how many others could not be read."""
     calendar = Calendar.from_ical(raw)
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    events = recurring_ical_events.of(calendar).between(start, start + timedelta(days=2))
+    bad = [event for event in calendar.walk("VEVENT") if not readable(event)]
+    skipped = sum(may_matter(event, start) for event in bad)
+    calendar.subcomponents = [part for part in calendar.subcomponents if not any(part is event for event in bad)]
+    days = start, start + timedelta(days=2)
+    try:
+        events = recurring_ical_events.of(calendar).between(*days)
+    except Exception:
+        events = recurring_ical_events.of(calendar, skip_bad_series=True).between(*days)
+        skipped += 1
+    result = []
     for event in events:
-        begin = event.decoded("DTSTART")
-        end = event.decoded("DTEND", None)
-        if not isinstance(begin, datetime) or not isinstance(end, datetime):
-            continue
-        begin = local_time(begin, now.tzinfo)
-        end = local_time(end, now.tzinfo)
-        if end <= begin or (begin.time() == end.time() == datetime.min.time()):
-            continue
-        status = str(event.get("STATUS", "")).upper()
-        if status == "CANCELLED":
-            continue
-        attendees = event.get("ATTENDEE", [])
-        if not isinstance(attendees, list):
-            attendees = [attendees]
-        response = next((str(person.params.get("PARTSTAT", "")).upper()
-                         for person in attendees if address and
-                         str(person).casefold().removeprefix("mailto:") == address), "")
-        busy = str(event.get("X-MICROSOFT-CDO-BUSYSTATUS", "")).upper()
-        if response == "DECLINED":
-            continue
-        nonblocking = ("TENTATIVE" in (response, status, busy) or busy == "FREE"
-                       or str(event.get("TRANSP", "")).upper() == "TRANSPARENT")
-        yield begin, end, nonblocking
+        try:
+            times = interval(event, now, address)
+        except Exception:
+            skipped += 1
+        else:
+            if times:
+                result.append(times)
+    return result, skipped
+
+
+def interval(event, now, address):
+    """Begin, end and whether it leaves the time free, or None for an event without influence."""
+    begin = event.decoded("DTSTART")
+    end = event.decoded("DTEND", None)
+    if not isinstance(begin, datetime) or not isinstance(end, datetime):
+        return None
+    begin = local_time(begin, now.tzinfo)
+    end = local_time(end, now.tzinfo)
+    if end <= begin or (begin.time() == end.time() == datetime.min.time()):
+        return None
+    status = str(event.get("STATUS", "")).upper()
+    if status == "CANCELLED":
+        return None
+    attendees = event.get("ATTENDEE", [])
+    if not isinstance(attendees, list):
+        attendees = [attendees]
+    response = next((str(person.params.get("PARTSTAT", "")).upper()
+                     for person in attendees if address and
+                     str(person).casefold().removeprefix("mailto:") == address), "")
+    busy = str(event.get("X-MICROSOFT-CDO-BUSYSTATUS", "")).upper()
+    if response == "DECLINED":
+        return None
+    nonblocking = ("TENTATIVE" in (response, status, busy) or busy == "FREE"
+                   or str(event.get("TRANSP", "")).upper() == "TRANSPARENT")
+    return begin, end, nonblocking
+
+
+def read_safely(raw, now, address):
+    """read_events in a process of its own, which is ended when a calendar takes too long."""
+    question = json.dumps([now.timestamp(), now.tzinfo.key, address]).encode() + b"\n" + raw
+    answer, code = run_program(sys.executable, Path(__file__).resolve(), timeout=READ_SECONDS, stdin=question)
+    if code:
+        raise ValueError("Unreadable calendar")
+    events, skipped = json.loads(answer)
+    return [(datetime.fromtimestamp(begin, now.tzinfo), datetime.fromtimestamp(end, now.tzinfo), nonblocking)
+            for begin, end, nonblocking in events], skipped
+
+
+def answer_read_safely():
+    question, raw = sys.stdin.buffer.read().split(b"\n", 1)
+    stamp, zone, address = json.loads(question)
+    events, skipped = read_events(raw, datetime.fromtimestamp(stamp, ZoneInfo(zone)), address)
+    print(json.dumps([[(begin.timestamp(), end.timestamp(), nonblocking) for begin, end, nonblocking in events],
+                      skipped]))
 
 
 def show_tomorrow(events, now):
@@ -216,6 +314,7 @@ class Planner:
         self.events = []
         self.feeds = {}
         self.stale = False
+        self.skipped = 0
         self.rows = []
         self.days = []
         self.rows_at = 0
@@ -225,24 +324,23 @@ class Planner:
 
     def load_calendars(self, client, feeds, now, tick):
         """Merge every feed, reusing a recent copy of any that fails."""
-        merged, stale, copies = [], False, {}
+        merged, stale, skipped, copies = [], False, 0, {}
         for feed in feeds:
             address, url = feed
             try:
-                response = client.get(url, follow_redirects=True)
-                response.raise_for_status()
-                raw, loaded_at = response.content, tick
-                events = list(intervals(raw, now, address))
+                raw, loaded_at = download(client, url), tick
+                events, unread = read_safely(raw, now, address)
             except Exception as exc:
                 logging.warning("Calendar feed failed (%s)", type(exc).__name__)
                 raw, loaded_at = self.feeds.get(feed, (None, 0))
                 if raw is None or tick - loaded_at > CALENDAR_LIFETIME:
                     raise
-                events = list(intervals(raw, now, address))
+                events, unread = read_safely(raw, now, address)
                 stale = True
             copies[feed] = (raw, loaded_at)
             merged.extend(events)
-        self.feeds, self.events, self.stale = copies, merged, stale
+            skipped += unread
+        self.feeds, self.events, self.stale, self.skipped = copies, merged, stale, skipped
 
     def sample(self, client, clock, wide=True, can_show_tomorrow=False):
         now = datetime.now(ZoneInfo(clock.get("tz") or "UTC"))
@@ -266,6 +364,10 @@ class Planner:
                 tomorrow = can_show_tomorrow and show_tomorrow(self.events, now)
                 strip, free = timeline(self.events, now, wide, tomorrow)
             calendar_status = f"Calendars: {len(feeds)}" if feeds else "No calendars"
+            if self.skipped:
+                # It could be a meeting, so it must not imply that a walk fits.
+                free = 0
+                calendar_status += f", {self.skipped} event{'s' * (self.skipped > 1)} not readable"
             if self.stale:
                 # An outdated schedule must never imply that a walk fits.
                 free = 0
@@ -318,3 +420,7 @@ class Planner:
                 if self.refresh.wait(retry_delay(failures)):
                     self.refresh.clear()
                     self.next_calendar = self.next_weather = 0
+
+
+if __name__ == "__main__":   # started by read_safely
+    answer_read_safely()

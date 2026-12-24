@@ -64,7 +64,7 @@ network.
 
 ## What it needs
 
-- Windows, and Python 3.10 or newer.
+- Windows, and Python 3.11 or newer.
 - For Claude: Claude Code, signed in on this computer.
 - For Codex: the Codex app or its command-line tool, signed in.
 - For Antigravity, which is experimental: `agy` 1.5.22 or newer, signed in.

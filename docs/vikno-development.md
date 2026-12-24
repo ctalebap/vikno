@@ -11,7 +11,8 @@ How the parts fit together, and why they work the way they do. See the
 | [WebPortal.cpp](../src/WebPortal.cpp) | Planner and meter push endpoints, configuration, status, and OTA |
 | [metertray.py](../tools/metertray.py) | Windows tray menu, refresh controls, and push workers |
 | [claudemeter.py](../tools/claudemeter.py), [codexmeter.py](../tools/codexmeter.py) and [antigravitymeter.py](../tools/antigravitymeter.py) | Claude, Codex and Antigravity usage readings |
-| [dayplanner.py](../tools/dayplanner.py) | Calendar parsing and merging, outdoor forecast calculation, and planner payload |
+| [helpers.py](../tools/helpers.py) | Runs another program with a time limit and ends what it leaves running |
+| [dayplanner.py](../tools/dayplanner.py) | Calendar download, parsing in a process of its own, merging, outdoor forecast calculation, and planner payload |
 | [build-dashboard.ps1](../tools/build-dashboard.ps1) and [deploy-dashboard.ps1](../tools/deploy-dashboard.ps1) | Windows build and OTA workflow |
 
 ## Checks
@@ -22,7 +23,7 @@ page, runs the page and calendar checks, and builds the firmware with a checksum
 beside it. Keep the drawing on the clock and the preview on the page in step.
 `tests/dashboard/run.sh` compares every minute of a day with a full repaint and
 fails if a pixel flashes. For planner changes, pass synthetic calendars to
-`intervals` and `timeline`; cover recurrence, overlaps, all-day events, midnight
+`read_events` and `timeline`; cover recurrence, overlaps, all-day events, midnight
 and missing data.
 
 `tools/deploy-dashboard.ps1` checks the image, the clock and the scheduled task,
@@ -51,6 +52,25 @@ scheduled task `Vikno tray`. Run the installer again after changing its code.
   showed roughly 33.6 KiB free and a 33.2 KiB largest block. It also sampled a
   27.3 KiB block once. Treat those as observations and sample over time before
   attributing a change to any feature flag.
+
+### Security
+
+- The Claude reader asks Claude Code itself (`claude -p /usage`) and takes its
+  `usage_report`. Anthropic allows the sign-in only in its own software, so never
+  read it or call its API with it. The report is marked experimental: if an older
+  or newer Claude Code takes `/usage` for a prompt, the reader stops, because each
+  prompt counts against the limits.
+- Anyone can send an invitation, so a calendar is hostile input. Broken events are
+  left out one by one, rules that repeat more than about once an hour are refused,
+  and the parsing runs in a process that is ended after 30 seconds. An event that
+  could not be read hides the walk hint.
+- Calendar links are secrets. The app follows redirects over HTTPS only.
+- `tools/requirements-tray.txt` holds every package with checksums. When a version
+  changes, update the packages it needs as well.
+- The clock uses HTTPS for the weather without checking the certificate, for lack
+  of memory. The request carries the location, never a password.
+- `/api/plan` and `/api/usage` accept data without the password, so that the app
+  does not have to store it. Every other handler needs it.
 
 ### Calendar and forecast
 

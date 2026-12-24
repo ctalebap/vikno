@@ -1,95 +1,96 @@
-"""Read Claude usage with the Claude Code sign-in on this computer.
+"""Claude usage, as Claude Code on this computer reports it.
 
-The sign-in file is only read. When the sign-in has expired, Claude Code is
-started to renew it. The usage request does not count against the quota.
-
-The approach comes from https://github.com/giovi321/clawdmeter-daemon (WTFPL).
+Claude Code answers /usage itself, without a prompt or a cost. It uses its own
+sign-in: this module never reads or stores it, because Anthropic does not allow
+other software to use it. The report is described, as experimental, at
+https://code.claude.com/docs/en/agent-sdk/typescript#sdkusagereport
 """
 
 from datetime import datetime
 import json
 from pathlib import Path
-import subprocess
+import shutil
 import time
 
-import httpx
+from helpers import run_program
 
 
-CREDENTIALS = Path.home() / ".claude" / ".credentials.json"
-USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
-ASK_INTERVAL = 180      # seconds; asked every minute, Anthropic refuses every second request (429)
-KEEP = 900              # seconds to go on showing the last usage while it refuses
-EXPIRY_MARGIN = 300     # seconds; renew this long before the sign-in expires
-RENEW_INTERVAL = 900    # seconds; each renewal sends Claude Code one short prompt
+ASK_INTERVAL = 300      # seconds; each reading starts Claude Code for a few seconds
+RETRY_INTERVAL = 120    # seconds; after a failure
+KEEP = 900              # seconds to go on showing the last usage after a failure
+WINDOWS = {"session": ("s", "sr"), "weekly_all": ("w", "wr")}
+# Without tools, hooks, plugins, MCP servers or a saved session.
+COMMAND = ("-p", "/usage", "--output-format", "stream-json", "--verbose", "--safe-mode",
+           "--strict-mcp-config", "--tools", "", "--no-session-persistence")
 
 
-class SignInExpired(RuntimeError):
-    """Claude Code could not renew the sign-in, or was asked too recently."""
+class PromptSent(RuntimeError):
+    """This Claude Code took /usage for a prompt, which counts against the limits."""
 
 
-def read_token():
-    """The access token and whether it is about to expire."""
-    oauth = json.loads(CREDENTIALS.read_text(encoding="utf-8"))["claudeAiOauth"]
-    return oauth["accessToken"], time.time() >= oauth.get("expiresAt", float("inf")) / 1000 - EXPIRY_MARGIN
+def find_claude():
+    program = shutil.which("claude.exe") or shutil.which("claude")
+    if program:
+        return program
+    installed = Path.home() / ".local" / "bin" / "claude.exe"
+    if installed.is_file():
+        return installed
+    raise FileNotFoundError("No Claude Code")
 
 
-def build_payload(usage, now):
-    def window(name):
-        values = usage.get(name) or {}
-        resets_at = values.get("resets_at")
-        seconds = datetime.fromisoformat(resets_at).timestamp() - now if resets_at else 0
-        return round(values.get("utilization") or 0), max(0, round(seconds / 60))
+def ask():
+    """The usage limits that Claude Code reports."""
+    output, _ = run_program(find_claude(), *COMMAND, timeout=60, cwd=Path.home())
+    report = None
+    for line in output.decode("utf-8", "replace").splitlines():
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if message.get("type") == "result" and message.get("num_turns"):
+            raise PromptSent
+        report = message.get("usage_report") or report
+    limits = ((report or {}).get("rate_limits") or {}).get("limits")
+    if not limits:
+        raise RuntimeError("Claude Code gave no usage")
+    return limits
 
-    session, session_reset = window("five_hour")
-    week, week_reset = window("seven_day")
-    status = next((limit["severity"] for limit in usage.get("limits") or []
-                   if limit.get("kind") == "session" and limit.get("severity")), "allowed")
-    return {"s": session, "sr": session_reset, "w": week, "wr": week_reset, "st": status, "ok": True}
+
+def build_payload(limits, now):
+    payload = {"s": 0, "sr": 0, "w": 0, "wr": 0, "st": "allowed", "ok": True}
+    for limit in limits:
+        if limit.get("kind") not in WINDOWS:
+            continue
+        used, reset = WINDOWS[limit["kind"]]
+        payload[used] = round(limit.get("percent") or 0)
+        if limit.get("resets_at"):
+            seconds = datetime.fromisoformat(limit["resets_at"].replace("Z", "+00:00")).timestamp() - now
+            payload[reset] = max(0, round(seconds / 60))
+        if limit["kind"] == "session":
+            payload["st"] = limit.get("severity") or "allowed"
+    return payload
 
 
 class ClaudeUsage:
     def __init__(self):
-        self.renewed_at = None
         self.next_ask = float("-inf")
-        self.usage = None
-        self.usage_at = 0
-
-    def renew(self):
-        """Let Claude Code renew its own sign-in, then return the new token."""
-        now = time.monotonic()
-        if self.renewed_at is not None and now - self.renewed_at < RENEW_INTERVAL:
-            raise SignInExpired
-        self.renewed_at = now
-        subprocess.run(["claude", "-p", "hi", "--max-turns", "1"], timeout=30, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        token, expired = read_token()
-        if expired:
-            raise SignInExpired
-        return token
+        self.limits = None
+        self.asked_at = 0
 
     def read(self):
         """One reading for the clock, which needs one every minute. Raises when there is none."""
         now = time.monotonic()
         if now >= self.next_ask:
-            response = self.ask()
-            refused = response.status_code == 429
-            if not refused:
-                self.usage, self.usage_at = response.raise_for_status().json(), now
-            elif self.usage is None or now - self.usage_at > KEEP:
-                response.raise_for_status()
-            self.next_ask = now + ASK_INTERVAL
-        return build_payload(self.usage, time.time())
-
-    def ask(self):
-        token, expired = read_token()
-        if expired:
-            token = self.renew()
-        response = self.request(token)
-        if response.status_code == 401:
-            response = self.request(self.renew())
-        return response
-
-    @staticmethod
-    def request(token):
-        return httpx.get(USAGE_URL, headers={"Authorization": f"Bearer {token}"}, timeout=20)
+            self.next_ask = now + RETRY_INTERVAL
+            try:
+                self.limits, self.asked_at = ask(), now
+                self.next_ask = now + ASK_INTERVAL
+            except PromptSent:
+                self.next_ask = float("inf")    # until the app starts again
+                raise
+            except Exception:
+                if self.limits is None:
+                    raise
+        if self.limits is None or now - self.asked_at > KEEP:
+            raise RuntimeError("No recent Claude usage")
+        return build_payload(self.limits, time.time())
