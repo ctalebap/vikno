@@ -1,15 +1,23 @@
-# Install Vikno
+---
+title: Install Vikno
+description: Put Vikno on a GeekMagic SmallTV and add the Windows tray app.
+---
 
 Vikno has two parts: the firmware on the clock, and an optional Windows tray app
 that adds your calendar, walk suggestions and AI usage. Without the tray app the
 clock still shows the time and the weather.
 
-You need a GeekMagic SmallTV with an ESP8266 and a 2.4 GHz Wi-Fi network.
+You need a GeekMagic SmallTV with an ESP8266 and a 2.4 GHz Wi-Fi network. The
+SmallTV-ultra has the same hardware, but Vikno has been tested only on the plain
+SmallTV. The ESP32 models do not work with it.
 
 ## 1. Put the firmware on the clock
 
-This replaces the stock firmware, which is not published. To be able to go back,
-[save a copy first](src/content/docs/getting-started/flashing.md#uart-header-for-recovery-or-a-direct-install).
+Download `vikno-firmware.bin` from the
+[Releases page](https://github.com/ctalebap/vikno/releases).
+
+Installing it replaces the stock firmware, which is not published. To be able to go back,
+[save a copy first](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#uart-header-for-recovery-or-a-direct-install).
 
 1. Find the clock's address on its screen or in its settings.
 2. Open `http://<address>/update` and upload `vikno-firmware.bin`.
@@ -17,7 +25,7 @@ This replaces the stock firmware, which is not published. To be able to go back,
 
 If the page says **Not Enough Space** (SmallTV-ultra and its copies), install
 `smalltv-mod-loader.bin` first and upload `vikno-firmware.bin` through it. See
-[the loader steps](src/content/docs/getting-started/flashing.md#smalltv-ultra-stock-updater-says-not-enough-space).
+[the loader steps](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#smalltv-ultra-stock-updater-says-not-enough-space).
 
 If the clock already runs smalltv-mod, upload the file on its **System** tab.
 
@@ -37,7 +45,8 @@ You need Python 3.10 or newer. If you do not have it:
 winget install Python.Python.3.13
 ```
 
-Then download this project and double-click `tools\install-tray.cmd`. It finds
+Then [download this project](https://github.com/ctalebap/vikno/archive/refs/heads/main.zip),
+unpack it and double-click `tools\install-tray.cmd`. It finds
 the clock, asks which accounts to show, and starts the app at every sign-in. It
 needs no administrator rights.
 

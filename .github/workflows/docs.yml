@@ -53,6 +53,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests/docs -p 'test_check_doc_anchors.py'
           python3 tools/check_doc_anchors.py docs/src/content/docs
+          python3 tools/check_doc_anchors.py docs/vikno/content/docs
 
       # npm ci installs exactly what package-lock.json lists and never
       # rewrites it.
@@ -60,21 +61,23 @@ jobs:
         run: npm ci
 
       - name: Build Starlight site
-        run: npm run build
+        run: |
+          npm run build
+          npm run build -- --config astro.config.vikno.mjs
 
+      # Only a public repository publishes the site. Turn Pages on once, under
+      # Settings > Pages > Source: GitHub Actions.
       - uses: actions/configure-pages@v6
-        if: github.event_name != 'pull_request'
-        with:
-          enablement: true
+        if: github.event_name != 'pull_request' && !github.event.repository.private
 
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !github.event.repository.private
         with:
-          path: docs/dist
+          path: docs/dist/vikno
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     permissions:
       pages: write

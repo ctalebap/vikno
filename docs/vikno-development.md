@@ -1,23 +1,7 @@
-# SmallTV dashboard handoff
+# Vikno development notes
 
-## Start here
-
-The dashboard will be released publicly as **Vikno**. Read the
-[purpose and release plan](vikno-plan.md) before changing its scope.
-
-The deployed device is a GeekMagic SmallTV with an ESP8266 and a 240 × 240 display.
-The source of truth is the private `ctalebap/smalltv-mod` fork, branch
-`codex/account-dashboard`, with `giovi321/smalltv-mod` as upstream. In the original
-Windows workspace, the maintained checkout is `.pio/smalltv-maintained` under
-the sibling `esp-display` project. Open that nested checkout as the working
-directory for repository commands. The containing checkout is a separate Git
-repository and has its own firmware history, remotes, and build outputs.
-
-The last device update in this handoff was the OTA build of `963c386`, reported
-as `3.24.0-dashboard`. The device rebooted, served the updated preview, and
-received the 180-slot calendar and fresh weather, Claude, and Codex readings.
-The version label stays the same across local layout builds. Use the deployed
-preview, the reboot uptime, and the build artifact to identify a layout revision.
+How the parts fit together, and why they work the way they do. See the
+[contributor guide](../CONTRIBUTING.md) for what fits the project.
 
 | Location | Responsibility |
 | --- | --- |
@@ -30,73 +14,37 @@ preview, the reboot uptime, and the build artifact to identify a layout revision
 | [dayplanner.py](../tools/dayplanner.py) | Calendar parsing and merging, outdoor forecast calculation, and planner payload |
 | [build-dashboard.ps1](../tools/build-dashboard.ps1) and [deploy-dashboard.ps1](../tools/deploy-dashboard.ps1) | Windows build and OTA workflow |
 
-## Local setup and checks
+## Checks
 
-The Windows scheduled task is `Vikno tray`, set up by `tools/install-tray.cmd`.
-It runs a copy of the tray app from `%USERPROFILE%\.vikno`, so run the installer
-again after changing the tray code. The earlier task, `SmallTV Usage Tray`, ran
-from this checkout; keep only one of them enabled.
-Read the task action locally for the current clock address and paths. Keep the
-private LAN address and user-specific paths in local configuration. The build
-tools' Python environments are next to this checkout, under its parent `.pio`
-directory.
+[Building from source](vikno/content/docs/building.md) has the setup.
+`tools/build-dashboard.ps1` checks the tray imports, updates the packed settings
+page, runs the page and calendar checks, and builds the firmware with a checksum
+beside it. Keep the drawing on the clock and the preview on the page in step.
+`tests/dashboard/run.sh` compares every minute of a day with a full repaint and
+fails if a pixel flashes. For planner changes, pass synthetic calendars to
+`intervals` and `timeline`; cover recurrence, overlaps, all-day events, midnight
+and missing data.
 
-From the maintained checkout, the original Windows setup can run:
+`tools/deploy-dashboard.ps1` checks the image, the clock and the scheduled task,
+uploads the image, waits for the restart, restarts the tray app and waits for a
+new plan. If an upload may already have finished, check the uptime in
+`/api/status` before sending it again.
 
-```powershell
-.\tools\build-dashboard.ps1 -Python ..\meters-venv\Scripts\python.exe -PlatformIO ..\venv\Scripts\pio.exe
-```
+Keep calendar links, attendees, titles and tokens out of logs, recorded output
+and Git. Response codes, feed counts and slot counts are enough to debug with.
 
-The command checks tray imports, updates the generated web UI, runs Node mode
-and calendar checks, and builds `.pio/build/smalltv_dashboard/firmware.bin`
-with a checksum manifest beside it. It uses `smalltv_dashboard` for this
-ESP8266. Keep both on-device rendering and the web preview in sync for layout
-changes. For risky geometry changes, exercise `mdrawAll` with a stub Canvas
-and assert coordinates for long and short values, 12-hour mode, midnight,
-and missing data. For planner changes, pass synthetic ICS data to `intervals`
-and `timeline` and cover recurrence, overlapping busy and free intervals,
-all-day exclusion, overnight clipping, and legacy payloads.
-
-Use the task's `--clock` value and the hostname in `/api/config` for OTA:
-
-```powershell
-.\tools\deploy-dashboard.ps1 -Clock <address> -ExpectedHostname <hostname> -CheckOnly
-.\tools\deploy-dashboard.ps1 -Clock <address> -ExpectedHostname <hostname>
-```
-
-Preflight validates the artifact, target and scheduled task. Deployment uploads
-that artifact, checks that uptime reset, restarts the tray, and waits for a new
-wide planner payload. Afterward confirm `screen == "all"`, a real timeline,
-`wx.valid`, and fresh Claude and Codex values in `/api/status`. If the change
-affects visuals, also verify the clock serves the updated preview at `/`.
-Several HTTP requests can time out while the ESP8266 rejoins Wi-Fi. A partial
-response during preflight can be retried. If upload may already have completed,
-check uptime and the served preview before sending the firmware again.
-
-Keep calendar URLs, attendees, titles and account tokens out of logs, recorded
-tool output, and Git. Use response codes, feed counts, and slot counts to
-debug. Review the effective push URL, private visibility, and every outgoing
-commit before publishing. OTA, tray restart and GitHub push are separate
-operations. Prior automatic reviews required approval of specific new commits.
+The installed tray app is a copy in `%USERPROFILE%\.vikno`, started by the
+scheduled task `Vikno tray`. Run the installer again after changing its code.
 
 ## Current behavior and why it was chosen
 
 ### Firmware and deployment
 
-- The clock moved from the older `esp-display` firmware line, based on
-  upstream 2.8.2, to the dashboard port on the maintained upstream fork.
-  The installed line advanced from `3.19.1-dashboard` to `3.21.0-dashboard`.
-  Upstream provides the clock services, diagnostics, recovery, and Calendar
-  mode. The dashboard adds a compact availability strip and outdoor indicator.
 - The focused build compiles out ticker, plane radar, rain radar, themes,
-  Home Assistant and notifications. Ticker and plane radar were deliberately
-  removed from this device's build because the user did not need them.
-  Keeping their source and normal upstream build targets preserves the other
+  Home Assistant and notifications. Keeping their source and normal upstream build targets preserves the other
   variants. Upstream GitHub self-update is disabled for this focused image.
-- The tray once lived in `esp-display` while the firmware lived in
-  `smalltv-mod`. Changing the planner wire format required two repositories
-  and coordinating a scheduled task with OTA. The tray and deployment scripts
-  moved into this fork so sender, receiver and preview can evolve together.
+- The tray app and the scripts live beside the firmware, so that both ends of the
+  planner format change together.
 - `heap` and `maxblk` in `/api/status` are different measurements. A live
   allocation can split a large free range while total free memory stays almost
   constant. With the calendar and both meters running, a settled spot check
@@ -113,12 +61,12 @@ operations. Prior automatic reviews required approval of specific new commits.
   planner on the clock.
 - Use **Edit calendars** in the tray to open `%USERPROFILE%\.smalltv-calendars.txt`.
   The file accepts one HTTPS or webcal iCalendar subscription per line and an
-  optional attendee email prefix. The existing Google setup uses the **Secret
+  optional attendee email prefix. Google Calendar provides one as the **Secret
   address in iCal format**. Ordinary Google Calendar page links returned HTTP
   200 with a sign-in page, so checking only the response code was misleading.
   Confirm a feed contains `BEGIN:VCALENDAR` without recording its URL or content.
   Use **Refresh all** after saving.
-- The user wanted a view of the day rather than a next-event label. The first
+- The strip shows the whole day rather than only the next event. The first
   strip used 08:00–20:00. It now runs 06:00 to midnight to show morning and
   evening commitments. Each of the 180 slots is six minutes wide. An overnight
   event paints up to midnight. The new tray sends the old 120-slot format to
@@ -199,20 +147,6 @@ dashboard endpoints there, not with `server.on`. Run
 `test_wiring.js` checks on a copy with LF line endings
 (`git -c core.autocrlf=false archive`), because they fail on CRLF sources.
 
-## History to consult
-
-Run `git show <commit>` in the repo that owns the commit.
-
-| Commit | Change |
-| --- | --- |
-| `be4aeca`, `a9ac39c` | Dashboard port and focused ESP8266 target |
-| `1e32e2c`, `23981e0` | Upstream 3.21.0 merge, larger pace marker, and plane radar disabled |
-| `e4ac1f7`, `21f21e8` | Planner and outdoor indicator, followed by the wider timeline and moved humidity |
-| `895706a` | Tray app and build and OTA scripts moved into the firmware fork |
-| `b41fb6b`, `ded2de1`, `6cadd72` | Taller strip, major tick marks, degree signs, and the alignment refinements |
-| `b120a5d` in `esp-display` | Timed events marked Free became visible without blocking walks |
-| `2aed208` in `esp-display` | The old tray copy was removed after the new one was verified |
-
-No pending layout request remained at the handoff. For device changes, rebuild
-from the maintained branch, confirm the intended target, and check the actual
-post-reboot feeds. For documentation-only work, the build and OTA can be skipped.
+`README.md` and `CONTRIBUTING.md` are Vikno's own: keep them in a merge. So is the
+website, `docs/astro.config.vikno.mjs` and `docs/vikno/`. Upstream's documentation
+stays in `docs/src`.

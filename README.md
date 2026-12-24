@@ -1,231 +1,79 @@
-<p align="center">
-  <img src="docs/src/assets/logo.svg" alt="smalltv-mod" width="96" />
-</p>
+<h1 align="center">Vikno</h1>
 
-<h1 align="center">smalltv-mod</h1>
+<p align="center">A quiet desk display for people who manage their own time.</p>
 
 <p align="center">
-  <a href="https://github.com/giovi321/smalltv-mod/actions/workflows/build.yml"><img src="https://github.com/giovi321/smalltv-mod/actions/workflows/build.yml/badge.svg?branch=main&amp;event=push" alt="Build"></a>
-  <a href="https://github.com/giovi321/smalltv-mod/actions/workflows/docs.yml"><img src="https://github.com/giovi321/smalltv-mod/actions/workflows/docs.yml/badge.svg?branch=main&amp;event=push" alt="Docs"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg" alt="License: PolyForm Noncommercial 1.0.0"></a>
-  <img src="https://img.shields.io/badge/platform-ESP8266%20%7C%20ESP32--C2%20%7C%20ESP32-informational" alt="ESP8266, ESP32-C2, and ESP32">
+  <img src="docs/vikno/public/images/day.png" alt="The Vikno screen: time, weather, the day's calendar, a 45-minute walk hint and two AI accounts" width="360">
 </p>
+
+**Vikno** (Ukrainian *вікно*, "window") is also the word for a free gap between
+meetings. It is firmware for the GeekMagic SmallTV, a small desk cube, with an
+optional Windows app that adds your calendar.
+
+- **One screen.** No pages to flip, no blinking, no alerts.
+- **Your day at a glance.** A strip from 06:00 to midnight shows busy and free
+  time. In the evening it shows tomorrow.
+- **Time for a walk.** It says when the weather, daylight and your calendar leave
+  a gap, and how long it is.
+- **AI usage, if you want it.** Up to three accounts, such as Claude and Codex,
+  with their limits and resets, or none at all.
+- **Private.** Calendar links and event details stay on your computer.
 
 <p align="center">
-  <a href="https://giovi321.github.io/smalltv-mod/"><img src="https://img.shields.io/badge/Read_the_docs-2563eb?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Read the documentation"></a>
+  <img src="docs/vikno/public/images/calm.png" alt="The screen without AI accounts" width="240">
+  <img src="docs/vikno/public/images/tomorrow.png" alt="The evening screen, showing tomorrow" width="240">
+  <img src="docs/vikno/public/images/three.png" alt="The screen with three accounts" width="240">
 </p>
 
-<p align="center"><b>Related projects</b></p>
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center"><a href="https://giovi321.github.io/smalltv-studio/"><img src="https://img.shields.io/badge/SmallTV_Studio-1f2937?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTYgNzAgNzAiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0ic21hbGx0di1zdHVkaW8iPgogIDxyZWN0IHg9IjciIHk9IjEzIiB3aWR0aD0iNTAiIGhlaWdodD0iMzgiIHJ4PSI2IiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxwb2x5bGluZSBwb2ludHM9IjE1LDM4IDIzLDMwIDMwLDM0IDM3LDIyIDQ0LDI4IDUwLDIwIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BCiAgPHBhdGggZD0iTTI0IDUxIEwyNCA1NyBNNDAgNTEgTDQwIDU3IiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8%2BCiAgPHBhdGggZD0iTTIwIDU3IEwyOCA1NyBNMzYgNTcgTDQ0IDU3IiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8%2BCiAgPHBvbHlnb24gcG9pbnRzPSI1MCwyMCA1OC4xMywxOC4yMyA1MS43NywxMS44NyIgZmlsbD0iI2Y1Yzc4ZSIvPgogIDxwb2x5Z29uIHBvaW50cz0iNTAsMjAgNTMuNDksMTkuMjQgNTAuNzYsMTYuNTEiIGZpbGw9IiMyMmM1NWUiLz4KICA8cG9seWdvbiBwb2ludHM9IjU4LjEzLDE4LjIzIDYzLjc5LDEyLjU4IDU3LjQyLDYuMjEgNTEuNzcsMTEuODciIGZpbGw9IiNmNTllMGIiLz4KICA8cG9seWdvbiBwb2ludHM9IjYzLjc5LDEyLjU4IDY1LjkxLDEwLjQ1IDU5LjU1LDQuMDkgNTcuNDIsNi4yMSIgZmlsbD0iIzk0YTNiOCIvPgogIDxwb2x5Z29uIHBvaW50cz0iNjUuOTEsMTAuNDUgNjguNzQsNy42MyA2Mi4zNywxLjI2IDU5LjU1LDQuMDkiIGZpbGw9IiNmNDcyYjYiLz4KPC9zdmc%2BCg%3D%3D" alt="SmallTV Studio"></a><br><sub>Browser editor for theme clocks</sub></td>
-    <td align="center"><a href="https://github.com/giovi321/clawdmeter-daemon"><img src="https://img.shields.io/badge/clawdmeter--daemon-1f2937?style=for-the-badge&amp;logo=claude&amp;logoColor=d97757" alt="clawdmeter-daemon"></a><br><sub>Sends your Claude usage to the device</sub></td>
-  </tr>
-</table>
-</div>
-
-> Not affiliated with GeekMagic or Anthropic. This firmware replaces the stock firmware entirely.
-
-Open-source firmware for the GeekMagic SmallTV, a desk cube with a 1.54" colour screen, and six related devices. It replaces the stock apps with a stock ticker, a Claude usage meter, a plane radar and a rain radar, plus Home Assistant screens, theme clocks and notifications. You set it up in a built-in web UI, and it updates over WiFi.
-
-## Codex and dashboard port
-
-For the maintained branch, local deployment details, and design history, see
-the [SmallTV dashboard handoff](docs/dashboard-handoff.md).
-
-The Codex transport and the dashboard started in the [SmallTV-ultra-mod fork](https://github.com/msdxlab/SmallTV-ultra-mod).
-
-The `smalltv_dashboard` build always shows one screen: the minute clock,
-current weather, next day or night forecast, the day's calendar, and both quota
-feeds. Yellow shows usage above the fraction of the quota window that has
-elapsed. Its settings page has a live preview; search for your city to set the
-location, the time zone and the weather. The other builds do not include the
-dashboard.
-
-The Windows tray app in `tools/metertray.py` sends Claude, Codex,
-Antigravity, and planner readings. For a separate Codex sender,
-install `httpx`, sign in to the Codex CLI, and run
-`python tools/codexmeter.py --push-to <clock-address>`. The weather source can
-use Open-Meteo directly or the optional LAN relay in `tools/wxproxy.py`.
-
-### Windows tray app
-
-Double-click `tools\install-tray.cmd`. It finds the clock, sets up the app and
-starts it at sign-in. The [install guide](docs/vikno-install.md) covers the
-firmware, Wi-Fi and calendars too.
-
-To run the tray from this checkout instead:
-
-```powershell
-python -m pip install -r tools/requirements-tray.txt
-python tools/metertray.py --clock smalltv.local --claude
-```
-
-`--claude` shows Claude usage, read with the Claude Code sign-in on this computer.
-`--find` lists the clocks on the network.
-
-**Tray bars** selects the five-hour window, weekly window, or whichever has
-higher usage. Yellow marks usage above pace, and the white weekly tick marks
-elapsed time when usage is below pace. **Edit calendars** opens
-`%USERPROFILE%\.smalltv-calendars.txt`. Save one private iCalendar feed per line,
-optionally preceded by your attendee email, then select **Refresh all**.
-The 06:00–midnight strip shows busy time in blue and tentative or free events
-in dashed orange, and dims the hours that have passed. After the last timed
-event ends (from 18:00), or at 21:00 on a day without events, it shows tomorrow
-under a **TOMORROW** label. All-day events are excluded. The tray uses the clock's
-location and time zone for outdoor windows and leaves a five-minute buffer
-before busy events.
-If switching from the standalone helpers, stop them so the combined tray app
-is the only sender.
-
-### AI accounts
-
-The screen shows up to three accounts and adapts its layout to none, one, two or
-three. An account appears with its first reading and keeps its place after a
-restart; untick it under **AI usage** on the settings page to hide it. Without
-any account, the clock, weather and calendar move to the middle.
-
-Leave out `--claude` if you do not use Claude. Codex is skipped when its
-CLI is not installed, or with `--no-codex`.
-
-`--antigravity` shows Google Antigravity usage in the third place. It is
-experimental and needs `agy` 1.5.22 or newer, signed in. The tray app runs
-`agy usage --json` every 10 minutes, which sends no prompt, and never reads the
-sign-in. Gemini models and Claude and GPT models have separate limits there: the
-clock shows Gemini, or the others with `--antigravity claude-gpt`.
-
-Any other service can fill the third place. Send its usage about once a minute:
-
-```powershell
-curl.exe -X POST http://smalltv.local/api/usage3 -H "Content-Type: application/json" -d '{"n":"My service","c":"9b8afb","s":12,"sr":142,"w":30,"wr":4200}'
-```
-
-`n` is the name on the settings page and `c` the colour (RRGGBB), both optional.
-`s` is the percentage used in the 5-hour window and `sr` the minutes until it
-resets; leave them out if there is none. `w` and `wr` are the same for the week.
-
-### Build and deploy the dashboard
-
-From PowerShell, use the tray Python environment, Node.js, and PlatformIO.
-
-```powershell
-.\tools\build-dashboard.ps1
-.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv -CheckOnly
-.\tools\deploy-dashboard.ps1 -Clock smalltv.local -ExpectedHostname smalltv
-```
-
-Pass `-Python` and `-PlatformIO` to the build command when those executables
-are outside PATH. The build checks the tray imports, updates the generated
-web UI, runs its mode, calendar and dashboard checks, and records the image checksum.
-Set `-Clock` to the tray task's `--clock` address and `-ExpectedHostname`
-to the device hostname shown in its settings. The deploy command checks the
-image, device, and tray task. It uploads the image, waits for the reboot,
-restarts the installed **Vikno tray** task, and waits for a planner update. Use
-`-TrayTask` for a task of your own that runs the tray from this checkout. Remove
-the clock's web password first; the script does not sign in.
-
-The focused ESP8266 image uses the `smalltv_dashboard` build target. It keeps
-the account dashboard, crash recovery, Status diagnostics and sunrise/sunset
-brightness. It leaves out the stock ticker, plane radar, theme clocks, Home
-Assistant, notification overlays, rain radar and the separate calendar screen.
-Its firmware is in
-`.pio/build/smalltv_dashboard/firmware.bin`.
-The System tab identifies it with a `-dashboard` version suffix. GitHub
-self-updates are disabled for this image.
-
-Export the old settings before a hardware migration. The port reads the older
-dashboard settings and migrates its weather coordinates to the shared device
-location.
-
-<p align="center">
-  <img src="docs/public/assets/screen.svg" alt="The SmallTV showing the stock ticker, the Claude usage meter and the plane radar" width="900" />
-</p>
-
-<p align="center">
-  <img src="docs/public/assets/screen2.svg" alt="A Home Assistant screen pushed over MQTT, a notification overlay, and the Pixel Room theme clock" width="900" />
-</p>
-
-<p align="center">
-  <img src="docs/public/assets/screen3.svg" alt="A portfolio summary, the Claude usage meter in its 7-day-only layout, and the first-boot setup screen" width="900" />
-</p>
-
-<p align="center">
-  <img src="docs/public/assets/screen4.svg" alt="The rain radar scope: heavy rain over Brest in RainViewer's colours, range rings, the city as a green dot with its name, and the timeline" width="311" />
-</p>
-
-## Features
-
-- [Stock and crypto ticker](https://giovi321.github.io/smalltv-mod/features/ticker/): price, change and a sparkline for up to 8 symbols, from Yahoo Finance, cash.ch or your own webhook, with an optional portfolio P/L page
-- [Claude usage meter](https://giovi321.github.io/smalltv-mod/features/usage/): your 5-hour and 7-day usage with reset countdowns and an animated mascot, sent by [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon) on your PC
-- [Plane radar](https://giovi321.github.io/smalltv-mod/features/radar/): nearby aircraft on a scope centred on you, from adsb.fi, adsb.lol, a local ADS-B receiver or a webhook. On the ESP8266 the public feeds need a [relay](https://giovi321.github.io/smalltv-mod/features/radar-relay/) ([#140](https://github.com/giovi321/smalltv-mod/issues/140)), and 3.14.1 or later
-- [Rain radar](https://giovi321.github.io/smalltv-mod/features/rain/): the last 2 hours of rain around you from RainViewer, animated, with an optional wind arrow
-- [Calendar](https://giovi321.github.io/smalltv-mod/features/calendar/): the next event of your calendar with a countdown, and the two after it, from a Google, iCloud, Nextcloud or Outlook iCal link or a JSON webhook. On the ESP8266 an HTTPS feed needs a [relay](https://github.com/giovi321/smalltv-mod/tree/main/tools/calendar-relay)
-- [Home Assistant screens](https://giovi321.github.io/smalltv-mod/features/ha/): a JSON draw list published over MQTT becomes a full screen
-- [Theme clocks](https://giovi321.github.io/smalltv-mod/features/themes/): installable `.stheme` clock faces, designed in [SmallTV Studio](https://giovi321.github.io/smalltv-studio/)
-- [Notifications](https://giovi321.github.io/smalltv-mod/features/notify/): one HTTP request puts a message on the screen for a few seconds
-- [Sunrise and sunset brightness](https://giovi321.github.io/smalltv-mod/features/sun/), a night schedule, an optional web password, and a [WireGuard tunnel](https://giovi321.github.io/smalltv-mod/features/wireguard/) on the ESP32 boards
-
-Not every image has every feature. The lean ESP8266 image, for example, leaves out Home Assistant screens, the usage meter and theme clocks for more heap. See [Which release file to download](https://giovi321.github.io/smalltv-mod/reference/release-assets/).
-
-## Supported devices
-
-| | SmallTV (ESP8266) | SmallTV-ultra | SDPro Smart Weather Clock | SmallTV (ESP32-C2) | SmallTV (ESP8684, SDC2 board) | NM-TV-154 (ESP32) | SmallTV Pro (ESP32) |
-|---|---|---|---|---|---|---|---|
-| Photo | <img src="docs/public/assets/product-8266.png" alt="The SmallTV (ESP8266)" width="240"> | <img src="docs/public/assets/product-ultra.png" alt="The SmallTV-ultra" width="240"> | <img src="docs/public/assets/product-sdpro.png" alt="The SDPro Smart Weather Clock" width="240"> | <img src="docs/public/assets/product-c2.png" alt="The SmallTV (ESP32-C2)" width="240"> | <img src="docs/public/assets/product-sdc2.jpg" alt="The SmallTV SDC2 board running smalltv-mod" width="240"> | <img src="docs/public/assets/product-esp32.png" alt="The NM-TV-154 (ESP32)" width="240"> | <img src="docs/public/assets/product-pro.png" alt="The GeekMagic SmallTV Pro" width="240"> |
-| MCU | ESP-12F (ESP8266), 4 MB flash | same ESP-12F (ESP8266), 4 MB flash | ESP-12 (ESP8266), 4 MB flash | ESP32-C2 / ESP8684, 4 MB flash | ESP8684H (ESP32-C2), 4 MB flash, 26 MHz crystal | ESP32-WROOM-32E, 4 MB flash | classic ESP32, 8 MB flash |
-| Build env | `smalltv`, or `smalltv_lean` | `smalltv` (same image, `smalltv_loader` to install) | `smalltv` (same image, `smalltv_loader` to install) | `smalltv_c2` | `smalltv_c2_sdc2` | `smalltv_esp32`, or `smalltv_esp32_wg` | `smalltv_esp32_8mb` |
-| Display | 1.54" 240×240 IPS ST7789 | same panel | same panel and pin map | same panel, RGB order | same panel, other pins | same panel | same panel |
-| Flashing | OTA from the stock web UI, or UART header | two-step [loader](https://giovi321.github.io/smalltv-mod/getting-started/flashing/) then OTA, or UART | the same two steps with the loader renamed to `SDP…`, or UART | USB-C via the onboard CH340C (esptool) | over the air through the [CAW Clock installer](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#the-sdc2-board), or the serial pads | USB via esptool | OTA from the stock web UI, or UART header |
-| WireGuard VPN | no, the chip has neither the flash nor the heap | no, same chip | no, same chip | yes | yes | yes, in the separate `-esp32-wg` image; the default image leaves it out to keep flash headroom | yes, the 8 MB layout has room to spare |
-| Tell-tale | ESP8266 module, no USB-serial chip | stock firmware branded "Ultra", OTA of this image fails with "Not Enough Space" | stock firmware `SDPro_V1.x`, whose update page refuses a file name not starting with `SDP`; USB-C is power only | CH340C chip next to the USB-C port | no USB-serial chip; the stock update page only takes `SDC2…` files | PCB reads "NM-TV-Miner" | sold as "SmallTV Pro", touch button on top |
-
-The binary and the install method differ per device, so check yours first: [Hardware and variants](https://giovi321.github.io/smalltv-mod/getting-started/hardware/) has photos, the tell-tale signs of each board and the pin maps. Back up the stock image before you flash; the [Flashing guide](https://giovi321.github.io/smalltv-mod/getting-started/flashing/) has the commands. After the first install, every device updates from the web UI's System tab.
+The pictures are drawn by the clock's own code, with example data.
 
 ## Get started
 
-1. Download the image for your device from the [Releases](https://github.com/giovi321/smalltv-mod/releases) page and flash it as in the table above
-2. On first boot, join the open `SmallTV-Setup` hotspot. If no page opens, browse to `http://192.168.4.1`
-3. In the **WiFi** tab, pick your 2.4 GHz network and save. The device reboots and shows its address
-4. Open that address and choose a mode
+You need a GeekMagic SmallTV with an ESP8266. The SmallTV-ultra has the same
+hardware but has not been tested. The ESP32 models do not work with Vikno.
 
-The [first-time setup guide](https://giovi321.github.io/smalltv-mod/getting-started/setup/) walks through every tab. If someone gave you a device that is already set up, start with the [user manual](https://giovi321.github.io/smalltv-mod/manual/quick-start/).
+1. Download `vikno-firmware.bin` from [Releases](https://github.com/ctalebap/vikno/releases)
+   and upload it at `http://<clock address>/update`. This replaces the stock
+   firmware, so [save a copy first](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#uart-header-for-recovery-or-a-direct-install)
+   if you may want it back.
+2. Join the clock's `SmallTV-Setup` Wi-Fi, choose your network, then open the
+   address on the screen and search for your city.
+3. On Windows, double-click `tools\install-tray.cmd` to add your calendar and AI
+   accounts.
 
-## Building from source
+The [install guide](docs/vikno/content/docs/install.md) has every step. See also
+[reading the screen](docs/vikno/content/docs/screen.md),
+[AI accounts](docs/vikno/content/docs/accounts.md) and
+[what leaves your computer](docs/vikno/content/docs/privacy.md).
 
-With [PlatformIO](https://platformio.org/), `pio run -e smalltv` builds the ESP8266 image. The other envs are `smalltv_lean`, `smalltv_c2`, `smalltv_c2_sdc2`, `smalltv_esp32`, `smalltv_esp32_wg`, `smalltv_esp32_8mb` and `smalltv_loader`. CI builds every image on each push, so the latest build is also in the Actions tab. See [Building from source](https://giovi321.github.io/smalltv-mod/reference/building/) for the project layout and the build options for forks.
+Without a PC the clock still shows the time and the weather.
 
-A flat desk case with a stand is in [case/](case/), as an STL ready to slice.
+## Contributing
 
-## Related projects
+Bug reports and ideas are welcome. The [contributor guide](CONTRIBUTING.md) says
+what fits, and [Building from source](docs/vikno/content/docs/building.md) how to
+try a change.
 
-[SmallTV Pomodoro](https://github.com/davicorrea0/smalltv-pomodoro) is a separate firmware for the SmallTV-ultra, built around a Pomodoro timer. A device runs one or the other. Theme spec 2 was designed with that project ([#31](https://github.com/giovi321/smalltv-mod/issues/31)), so a clock face made in SmallTV Studio runs on both.
+## Credits
 
-## Credits and references
+Vikno is a modified version of [smalltv-mod](https://github.com/giovi321/smalltv-mod)
+by giovi321. For a stock ticker, a plane radar, Home Assistant screens or theme
+clocks, use smalltv-mod; the source of those features is still here, but the
+Vikno firmware leaves them out.
 
-- GeekMagic SmallTV and SmallTV-Pro, the original product and stock firmware ([GeekMagicClock/smalltv-pro](https://github.com/GeekMagicClock/smalltv-pro))
-- Pin maps and hardware notes from the ESPHome and Tasmota communities:
-  - [ViToni/esphome-geekmagic-smalltv](https://github.com/ViToni/esphome-geekmagic-smalltv)
-  - [Installing ESPHome on a new smart weather clock (HA community)](https://community.home-assistant.io/t/installing-esphome-on-new-smart-weather-clock-wifi-weather-station-display/1006172), which documented the ESP32-C2 pin map
-  - [Puddle of Code, My Own GeekMagic SmallTV](https://puddleofcode.com/story/my-own-geekmagic-smalltv/)
-  - [NMMiner's NM-TV-154 custom firmware guide](https://www.nmminer.com/2026/03/02/how-to-develop-nm-tv-custom-firmware/), which documents the NM-TV-154 pin map
-- The plane radar's look reimplements [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar): heading triangles, speed vectors, callsign and altitude tags, and rim dots for out-of-range traffic
-- Rain radar data by [RainViewer](https://www.rainviewer.com) ([personal use](https://www.rainviewer.com/api/weather-maps-api.html), attribution required). The city reference dots embed [GeoNames](https://www.geonames.org) `cities5000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The wind arrow uses [Open-Meteo](https://open-meteo.com) data ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The map under the radars is made in the browser from [Natural Earth](https://www.naturalearthdata.com) data (public domain)
-- The Claude usage mode reimplements [clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter) for this hardware. The mascot frames come from [claudepix](https://claudepix.vercel.app)
-- The tray app's Claude reader is based on [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon), and its Codex reader comes from [SmallTV-ultra-mod](https://github.com/msdxlab/SmallTV-ultra-mod) (both WTFPL)
+- The dashboard and the Codex reader began in [SmallTV-ultra-mod](https://github.com/msdxlab/SmallTV-ultra-mod)
+- The Claude reader is based on [clawdmeter-daemon](https://github.com/giovi321/clawdmeter-daemon)
+- Weather data by [Open-Meteo](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - Libraries: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX), [ArduinoJson](https://arduinojson.org/)
-
-## Disclaimer
-
-This firmware and the companion daemon are provided as-is, with no warranty of any kind. You flash and use them at your own risk, including the risk of bricking the device. You are responsible for checking that your use complies with the terms of any service it connects to, including Anthropic's terms for the Claude usage meter and the terms of the market and flight data feeds. Nothing in this repo is legal advice. This project is not affiliated with or endorsed by GeekMagic, Anthropic, or any data provider.
+- [smalltv-mod's own credits](https://github.com/giovi321/smalltv-mod#credits-and-references) name the hardware research behind it
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE), from release v3.20.0. The firmware is free for personal use, hobby projects, learning, research and non-profit organisations: you can read, change, build and share it for any of those. Commercial use, for example selling devices with this firmware pre-installed or bundling it into a paid product, needs a separate license; open an issue to ask.
+[PolyForm Noncommercial 1.0.0](LICENSE), as in smalltv-mod. You may use, change
+and share Vikno for personal and other noncommercial purposes. Selling it, or
+clocks with it installed, is not allowed.
 
-- Releases up to and including v3.19.1 stay under the WTFPL. Nothing already published is taken back
-- A commercial license never covers a contributor's code without that contributor's written agreement
-- Third-party code and data keep their own licenses
+Required Notice: Copyright giovi321 (https://github.com/giovi321/smalltv-mod)
 
-The change was announced in [smalltv-mod #200](https://github.com/giovi321/smalltv-mod/issues/200).
+There is no warranty. You install the firmware at your own risk. Vikno is not
+affiliated with GeekMagic, Anthropic, OpenAI or Google.
