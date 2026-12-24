@@ -1,7 +1,7 @@
 ---
 import '../styles/fonts.css';
 import Scene from './Scene.astro';
-import { words, photos } from '../home';
+import { words } from '../home';
 const { lang } = Astro.props as { lang: 'en' | 'uk' };
 const w = words[lang];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -82,19 +82,11 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     </section>
 
     <section>
-      <div class="wrap split">
-        <div><h2>{w.walk.h}</h2><p>{w.walk.p}</p><p>{w.walk.p2}</p></div>
-        <div><h2>{w.calm.h}</h2><p>{w.calm.p}</p></div>
+      <div class="wrap split real">
+        <div><h2>{w.walk.h}</h2><p>{w.walk.p}</p><p>{w.walk.p2}</p><h2 class="next">{w.calm.h}</h2><p>{w.calm.p}</p></div>
+        <img src={`${base}/images/clock.webp`} width="1110" height="1320" alt={w.photo} loading="lazy" />
       </div>
     </section>
-
-    {photos.length > 0 && (
-      <section class="photos">
-        <div class="wrap"><h2>{w.photos}</h2>
-          <div class="shots">{photos.map((p) => <img src={`${base}/images/${p.file}`} width={p.width} height={p.height} alt={p.alt[lang]} loading="lazy" />)}</div>
-        </div>
-      </section>
-    )}
 
     <section class="ink">
       <div class="wrap">
@@ -189,6 +181,10 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .times button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: none; color: inherit; font: 500 16px Rubik, system-ui, sans-serif; cursor: pointer; }
   .times [aria-pressed='true'] { background: #fff; color: #15233f; }
 
+  .real { align-items: center; }
+  .real img { display: block; width: min(100%, 500px); margin-inline: auto; }
+  .next { margin-top: clamp(40px, 5vw, 64px); }
+
   .blue { background: var(--blue); color: #fff; }
   .flags { position: relative; height: 46px; }
   .flags span { position: absolute; bottom: 0; padding: 0 0 12px 12px; border-left: 3px solid #8ce9a8; color: #b5f7c8; font-weight: 600; line-height: 1.1; white-space: nowrap; font-size: clamp(16px, 2vw, 22px); }
@@ -210,10 +206,6 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .key dt { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; }
   .key dt i { flex: none; width: 34px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 3px #0b1020; }
   .key dd { margin-top: 6px; }
-
-  .photos { padding-top: 0; }
-  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; margin-top: 32px; }
-  .shots img { width: 100%; height: 100%; object-fit: cover; border-radius: 20px; }
 
   .ink { background: #10182b; color: #fff; }
   .screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3.5vw, 48px); }

@@ -1,6 +1,4 @@
 // The words of the home page. Both languages have the same keys.
-// Photos of a real clock: put the files in public/images/ and list them here.
-export const photos: { file: string; width: number; height: number; alt: { en: string; uk: string } }[] = [];
 
 const en = {
   lang: 'en', path: '/', other: { href: '/uk/', label: 'Українською', lang: 'uk' },
@@ -31,7 +29,7 @@ const en = {
     list: [['calm', 'No accounts', 'The screen with the time, weather and calendar only'], ['day', 'Two accounts', 'The screen with two AI accounts'], ['three', 'Three accounts', 'The screen with three AI accounts']],
     more: 'Set up accounts',
   },
-  photos: 'On a real desk',
+  photo: 'The real clock running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts',
   privacy: {
     h: 'Your calendar stays on your computer',
     p: 'Vikno has no account, no server of its own and no tracking.',
@@ -81,7 +79,7 @@ const uk: typeof en = {
     list: [['calm', 'Без акаунтів', 'Екран лише з часом, погодою і календарем'], ['day', 'Два акаунти', 'Екран із двома акаунтами ШІ'], ['three', 'Три акаунти', 'Екран із трьома акаунтами ШІ']],
     more: 'Налаштувати акаунти',
   },
-  photos: 'На справжньому столі',
+  photo: 'Справжній годинник із Vikno: маленький чорний куб, на екрані час, погода, смужка календаря і два акаунти ШІ',
   privacy: {
     h: 'Ваш календар лишається на комп’ютері',
     p: 'Vikno не має ні облікових записів, ні власного сервера, ні стеження.',

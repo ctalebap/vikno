@@ -3,7 +3,7 @@
 <p align="center">A quiet desk display for people who manage their own time.</p>
 
 <p align="center">
-  <img src="docs/vikno/public/images/day.png" alt="The Vikno screen: time, weather, the day's calendar, a 45-minute walk hint and two AI accounts" width="360">
+  <img src="docs/vikno/public/images/clock.webp" alt="A SmallTV running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts" width="420">
 </p>
 
 **Vikno** (Ukrainian *вікно*, "window") is also the word for a free gap between
@@ -20,12 +20,13 @@ optional Windows app that adds your calendar.
 - **Private.** Calendar links and event details stay on your computer.
 
 <p align="center">
+  <img src="docs/vikno/public/images/day.png" alt="The screen at midday, with a 45-minute walk hint and two accounts" width="240">
   <img src="docs/vikno/public/images/calm.png" alt="The screen without AI accounts" width="240">
   <img src="docs/vikno/public/images/tomorrow.png" alt="The evening screen, showing tomorrow" width="240">
   <img src="docs/vikno/public/images/three.png" alt="The screen with three accounts" width="240">
 </p>
 
-The pictures are drawn by the clock's own code, with example data.
+The four screen pictures are drawn by the clock's own code, with example data.
 
 ## Get started
 
