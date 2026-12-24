@@ -8,6 +8,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const home = base + w.path;
 const to = (page: string) => `${home}${page}/`;
 const abs = (path: string) => new URL(base + path, Astro.site).href;
+const shot = lang === 'uk' ? 'uk-' : '';   // The screen pictures speak the page's language.
 const repo = 'https://github.com/ctalebap/vikno';
 // Hours of the example day; the screen picture shows the same one.
 const day: [string, number, number][] = [['busy', 9, 10], ['busy', 11, 12], ['maybe', 13, 14], ['busy', 15, 16.5], ['maybe', 19, 20.5]];
@@ -31,7 +32,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
     <meta property="og:description" content={w.description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={abs(w.path)} />
-    <meta property="og:image" content={abs('/images/day.png')} />
+    <meta property="og:image" content={abs(`/images/${shot}day.png`)} />
   </head>
   <body>
     <div class="hero" data-time="day">
@@ -54,7 +55,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
           <p class="need">{w.need}</p>
         </div>
         <div class="scene">
-          <Scene base={base} alt={w.scene.alt} />
+          <Scene base={base} shot={shot} alt={w.scene.alt} />
           <div class="says" aria-live="polite">
             <p class="s-day"><img src={`${base}/images/walk.png`} width="56" height="23" alt="" /><span><strong>{w.scene.says.day[0]}</strong> {w.scene.says.day[1]}</span></p>
             <p class="s-eve"><span><strong>{w.scene.says.evening[0]}</strong> {w.scene.says.evening[1]}</span></p>
@@ -83,18 +84,17 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
         <div class="link">
           <figure>
             <figcaption>{w.how.pc}</figcaption>
-            {/* The app's own menu, which is in English. */}
-            <div class="pc" lang="en">
+            {/* The app's own menu. */}
+            <div class="pc">
               <ul class="menu">
-                <li class="off">Claude: 5h 42% used (resets in 2h 15m) | 7d 61% used (resets in 3d 14h)</li>
-                <li class="off">Codex: 5h 71% used (resets in 2h 40m) | 7d 34% used (resets in 2d 23h)</li>
-                <li class="line">Tray bars<span>›</span></li>
-                <li class="off">Calendars: 2 · Forecast ready</li>
-                <li>Edit calendars</li>
-                <li><strong>Refresh all</strong></li>
-                <li>Open clock settings</li>
-                <li class="on">Start with Windows</li>
-                <li>Quit</li>
+                {w.menu.accounts.map((line) => <li class="off">{line}</li>)}
+                <li class="line">{w.menu.bars}<span>›</span></li>
+                <li class="off">{w.menu.calendars}</li>
+                <li>{w.menu.edit}</li>
+                <li><strong>{w.menu.refresh}</strong></li>
+                <li>{w.menu.settings}</li>
+                <li class="on">{w.menu.start}</li>
+                <li>{w.menu.quit}</li>
               </ul>
               <div class="task"><img src={`${base}/images/tray.png`} width="24" height="24" alt="" /><span>12:10<br />23.12.2026</span></div>
             </div>
@@ -102,7 +102,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
           <p class="send"><span>{w.how.send}</span><svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 20H108M92 5l18 15-18 15" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /></svg></p>
           <figure>
             <figcaption>{w.how.desk}</figcaption>
-            <div class="cube"><img src={`${base}/images/day.png`} width="720" height="720" alt={w.how.alt} loading="lazy" /></div>
+            <div class="cube"><img src={`${base}/images/${shot}day.png`} width="720" height="720" alt={w.how.alt} loading="lazy" /></div>
           </figure>
         </div>
         <ul class="does">{w.how.does.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
@@ -141,18 +141,18 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
         <div class="split head"><h2>{w.ai.h}</h2><div><p>{w.ai.p}</p><p><a href={to('accounts')}>{w.ai.more}</a></p></div></div>
         <div class="panel usage" role="img" aria-label={w.ai.alt}>
           {/* Used, and how much of the window has passed, in percent. */}
-          {([['5h', 42, 55, '2h15m', w.ai.rows[0]], ['7d', 61, 49, '3d14h', w.ai.rows[1]]] as const).map(([win, used, passed, reset, name]) => (
+          {([[w.units[0], 42, 55, w.units[1], w.ai.rows[0]], [w.units[2], 61, 49, w.units[3], w.ai.rows[1]]] as const).map(([win, used, passed, reset, name]) => (
             <div><small>{name}</small><b>{win}</b><strong>{used}%</strong><span class="bar"><i class="used" style={`width:${Math.min(used, passed)}%`}></i>{used > passed && <i class="fast" style={`left:${passed}%;width:${used - passed}%`}></i>}</span><em>{reset}</em></div>
           ))}
         </div>
         <dl class="key">
           <div><dt><i class="used"></i>{w.ai.used[0]}</dt><dd>{w.ai.used[1]}</dd></div>
           <div><dt><i class="fast"></i>{w.ai.fast[0]}</dt><dd>{w.ai.fast[1]}</dd></div>
-          <div><dt><i class="time">2h</i>{w.ai.reset[0]}</dt><dd>{w.ai.reset[1]}</dd></div>
+          <div><dt><i class="time">{w.units[4]}</i>{w.ai.reset[0]}</dt><dd>{w.ai.reset[1]}</dd></div>
         </dl>
         <h3 class="sub">{w.ai.layouts}</h3>
         <div class="screens">
-          {w.ai.list.map(([file, name, alt]) => <figure><div><img src={`${base}/images/${file}.png`} width="720" height="720" alt={alt} loading="lazy" /></div><figcaption>{name}</figcaption></figure>)}
+          {w.ai.list.map(([file, name, alt]) => <figure><div><img src={`${base}/images/${shot}${file}.png`} width="720" height="720" alt={alt} loading="lazy" /></div><figcaption>{name}</figcaption></figure>)}
         </div>
       </div>
     </section>
@@ -166,7 +166,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
               <div class="tile" aria-hidden="true">
                 <time>{time}</time>
                 {kind === 'full' && <span class="bar grey"><i class="used" style="width:87%"></i><i class="fast" style="left:87%;width:9%"></i></span>}
-                {kind === 'rain' && <span class="soon"><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0z" fill="#8fb8ff" /><path d="M12 3v16a2.5 2.5 0 0 0 5 0" fill="none" stroke="#8fb8ff" stroke-width="2" /></svg>35m</span>}
+                {kind === 'rain' && <span class="soon"><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0z" fill="#8fb8ff" /><path d="M12 3v16a2.5 2.5 0 0 0 5 0" fill="none" stroke="#8fb8ff" stroke-width="2" /></svg>{w.units[5]}</span>}
               </div>
               <h3>{name}</h3><p>{text}</p>
             </li>
@@ -356,7 +356,7 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .who li a { font-size: clamp(21px, 2.1vw, 27px); font-weight: 600; line-height: 1.2; color: var(--blue); text-decoration-thickness: 2px; }
   .who li p { margin-top: 6px; }
 
-  .usage > div { display: grid; grid-template-columns: auto minmax(3.2em, auto) minmax(0, 1fr) minmax(3.6em, auto); align-items: center; gap: 6px clamp(10px, 2.5vw, 32px); font-size: clamp(19px, 3.6vw, 46px); font-variant-numeric: tabular-nums; }
+  .usage > div { display: grid; grid-template-columns: minmax(1.3em, auto) minmax(3.2em, auto) minmax(0, 1fr) minmax(3.6em, auto); align-items: center; gap: 6px clamp(10px, 2.5vw, 32px); font-size: clamp(19px, 3.6vw, 46px); font-variant-numeric: tabular-nums; }
   .usage > div + div { margin-top: clamp(20px, 3vw, 34px); }
   .usage small { grid-column: 1 / -1; font-size: 16px; color: #c3cbe0; }
   .usage b { font-weight: 600; color: #ee8b69; }

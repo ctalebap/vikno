@@ -14,6 +14,7 @@ header{display:flex;align-items:center;gap:10px;padding-top:16px;padding-bottom:
 header svg{width:26px;height:26px}
 h1{font-size:19px;margin:0;font-weight:600}
 #hi{margin-left:auto}
+header #lang{width:auto;min-height:36px;padding:4px 6px}
 nav{max-width:620px;margin:0 auto 14px;padding:0 16px;display:flex;gap:6px}
 nav button{flex:1;min-height:42px;background:none;border:1px solid var(--bd);border-radius:9px;color:var(--mut);font:inherit;cursor:pointer}
 nav button.active{background:var(--card);color:var(--fg);border-color:var(--acc)}
@@ -52,7 +53,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
 [hidden]{display:none!important}
 </style></head>
 <body>
-<header><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#15233f"/><rect x="6" y="6" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="17" y="6" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="6" y="17" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#ffc933"/></svg><h1>Vikno</h1><span id="hi" class="muted">Connecting...</span></header>
+<header><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#15233f"/><rect x="6" y="6" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="17" y="6" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="6" y="17" width="9" height="9" rx="2" fill="#6ea0ff"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#ffc933"/></svg><h1>Vikno</h1><span id="hi" class="muted">Connecting...</span><select id="lang" aria-label="Language / Мова" onchange="pickLang()"><option value="en">English</option><option value="uk">Українська</option></select></header>
 <nav>
  <button data-t="dashboard" class="active">Dashboard</button>
  <button data-t="wifi">Wi-Fi</button>
@@ -118,7 +119,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
   <div class="row"><div><label for="locLat">Latitude</label><input id="locLat" type="number" step="0.0001" min="-90" max="90"></div>
    <div><label for="locLon">Longitude</label><input id="locLon" type="number" step="0.0001" min="-180" max="180"></div></div>
   <label for="city">Name shown when there is no calendar</label><input id="city" type="text" maxlength="10">
-  <small>Latin letters only, up to 10. The screen has no others.</small>
+  <small>Latin or Ukrainian letters, up to 10.</small>
   <h3>Screen</h3>
   <label for="rotation">Orientation</label><select id="rotation"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select>
   <div class="chk"><input id="autoBrightness" type="checkbox" onchange="if(this.checked)$('sunEnabled').checked=false"><label for="autoBrightness">Use the light sensor, if your clock has one</label></div>
@@ -150,7 +151,7 @@ table{width:100%;border-collapse:collapse}td{padding:4px}
   <button class="btn sec" onclick="scan()">Scan for networks</button>
   <div id="scanList"></div>
   <table id="wifiTable"></table>
-  <button class="btn sec" onclick="addWifi()">Add another</button>
+  <button class="btn sec" onclick="addWifi();wifiTexts()">Add another</button>
   <small>2.4 GHz only, up to four networks. The clock joins the strongest one. Leave a password empty to keep the saved one.</small>
  </div>
  <div class="card"><h2>Device name</h2>
@@ -206,7 +207,7 @@ function sv(id,v){$(id).value=v!=null?v:''}
 function sc(id,v){$(id).checked=!!v}
 function gv(id){return $(id).value}
 function gc(id){return $(id).checked}
-function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},3500)}
+function toast(m){var t=$('toast');t.textContent=tr(m);t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},3500)}
 function j(url,opt){return fetch(url,opt).then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw new Error(d.error||'request failed');return d})})}
 function post(url,body){return j(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
 
@@ -217,13 +218,233 @@ function post(url,body){return j(url,{method:'POST',headers:{'Content-Type':'app
 /*@webui // wifi networks (up to 4) @@ // symbols*/
 // Unlike upstream's, it says so when a scan fails.
 function scan(){var box=$('scanList');function say(t){box.innerHTML='<div class="muted"></div>';box.firstChild.textContent=t}
- say('Scanning...');
- return j('/api/scan').then(function(l){if(!l.length)return say('No networks found');
-  box.innerHTML=l.sort(function(a,b){return b.rssi-a.rssi}).map(function(n){return '<div class="net" onclick="scanPick(this.dataset.s)" data-s="'+
+ say(tr('Scanning...'));
+ return j('/api/scan').then(function(l){if(!l.length)return say(tr('No networks found'));
+  box.innerHTML=l.sort(function(a,b){return b.rssi-a.rssi}).map(function(n){return '<div class="net" onclick="scanPick(this.dataset.s);wifiTexts()" data-s="'+
    esc(n.ssid)+'"><span>'+(n.enc?'🔒 ':'')+esc(n.ssid)+'</span><span class="muted">'+n.rssi+' dBm</span></div>'}).join('')})
- .catch(function(e){say('Scan failed ('+e.message+'). Try again.')})}
+ .catch(function(e){say(tr('Scan failed')+' ('+e.message+'). '+tr('Try again.'))})}
 /*@webui function crashLine( @@ function clearCrash(*/
 /*@webui function fmtUp( @@ function refreshNow(*/
+
+// Language. The page is written in English; UK has the Ukrainian for every text on
+// it, so that tr() of an unknown text returns the text itself.
+var LANG='en',PAGE=[];
+var UK={
+"Connecting...":"З’єднання...",
+"Dashboard":"Екран",
+"System":"Система",
+"Preview of the screen":"Попередній перегляд екрана",
+"Shows your changes before you save them.":"Показує зміни ще до збереження.",
+"Location and time":"Розташування і час",
+"Find your city":"Знайдіть своє місто",
+"City or town":"Місто або село",
+"Search":"Знайти",
+"Pick a result":"Виберіть результат",
+"Time zone":"Часовий пояс",
+"Time format":"Формат часу",
+"24-hour":"24 години",
+"12-hour":"12 годин",
+"Weather":"Погода",
+"Show weather":"Показувати погоду",
+"Show humidity":"Показувати вологість",
+"Temperature":"Температура",
+"Celsius (°C)":"Цельсій (°C)",
+"Fahrenheit (°F)":"Фаренгейт (°F)",
+"Calendar and walks":"Календар і прогулянки",
+"Your day":"Ваш день",
+"The Windows tray app sends this. Right-click its icon and choose":"Ці дані надсилає застосунок для Windows. Клацніть його значок правою кнопкою й виберіть",
+"Edit calendars":"Редагувати календарі",
+"to add calendars. Their links and event details stay on your computer; the clock only receives free and busy times.":", щоб додати календарі. Посилання й подробиці подій лишаються на комп’ютері: годинник отримує тільки вільний і зайнятий час.",
+"AI usage":"Використання ШІ",
+"Options":"Параметри",
+"Show Claude's 5-hour limit":"Показувати 5-годинний ліміт Claude",
+"Ticked accounts appear on the screen once they send a first reading. The tray app sends Claude and Codex;":"Позначені акаунти з’являються на екрані після перших даних. Застосунок надсилає дані Claude і Codex;",
+"Other":"Інше",
+"can be any service that posts its usage to the clock. Turn off the 5-hour limit if your plan has only a weekly one.":"— будь-який сервіс, що надсилає годиннику своє використання. Вимкніть 5-годинний ліміт, якщо у вашому тарифі є лише тижневий.",
+"Brightness":"Яскравість",
+"Screen:":"Екран:",
+"Dim at night":"Зменшувати вночі",
+"From":"Від",
+"To":"До",
+"At night:":"Уночі:",
+"% (0 turns the screen off)":"% (0 вимикає екран)",
+"Follow sunrise and sunset":"За сходом і заходом сонця",
+"After sunset:":"Після заходу:",
+"Advanced":"Додатково",
+"Location":"Розташування",
+"Latitude":"Широта",
+"Longitude":"Довгота",
+"Name shown when there is no calendar":"Назва, яку видно, коли немає календаря",
+"Latin or Ukrainian letters, up to 10.":"Українські або латинські літери, до 10.",
+"Screen":"Екран",
+"Orientation":"Орієнтація",
+"Use the light sensor, if your clock has one":"Використовувати датчик світла, якщо він є",
+"Reverse the backlight (try this if the screen stays dark)":"Обернути підсвічування (якщо екран лишається темним)",
+"Invert colours":"Інвертувати кольори",
+"Colour order":"Порядок кольорів",
+"Default":"Типовий",
+"BGR (if red and blue are swapped)":"BGR (якщо червоний і синій переплутані)",
+"Red:":"Червоний:",
+"Green:":"Зелений:",
+"Blue:":"Синій:",
+"Sunrise and sunset fades":"Плавна зміна на сході й заході",
+"Sunrise (minutes)":"Схід (хвилини)",
+"Sunset (minutes)":"Захід (хвилини)",
+"If night dimming is on too":"Якщо ввімкнено й нічне зменшення",
+"Night dimming wins":"Діє нічне зменшення",
+"Sunrise and sunset win":"Діють схід і захід",
+"Use the darker one":"Вибирати темніше",
+"Data sources":"Джерела даних",
+"Leave the addresses empty when you use the tray app and the built-in weather. The Claude and Codex seconds count only with an address.":"Якщо користуєтеся застосунком і вбудованою погодою, лишіть адреси порожніми. Секунди для Claude і Codex діють лише разом з адресою.",
+"Claude helper address":"Адреса помічника Claude",
+"Codex helper address":"Адреса помічника Codex",
+"Weather relay address":"Адреса ретранслятора погоди",
+"Claude (seconds)":"Claude (секунди)",
+"Codex (seconds)":"Codex (секунди)",
+"Weather (minutes)":"Погода (хвилини)",
+"Networks":"Мережі",
+"Scan for networks":"Шукати мережі",
+"Add another":"Додати ще одну",
+"2.4 GHz only, up to four networks. The clock joins the strongest one. Leave a password empty to keep the saved one.":"Лише 2,4 ГГц, до чотирьох мереж. Годинник вибирає найсильнішу. Щоб залишити збережений пароль, нічого не вводьте.",
+"Device name":"Назва пристрою",
+"Opens this page at":"Відкриває цю сторінку за адресою",
+"on most networks. After a rename, run the tray app's installer again so that it finds the clock.":"у більшості мереж. Після перейменування знову запустіть програму встановлення застосунку, щоб він знайшов годинник.",
+"Setup hotspot":"Точка доступу для налаштування",
+"Name":"Назва",
+"Password (at least 8 characters)":"Пароль (щонайменше 8 символів)",
+"No password":"Без пароля",
+"The clock opens this hotspot when it cannot join your Wi-Fi.":"Годинник вмикає її, коли не може під’єднатися до вашого Wi-Fi.",
+"Save Wi-Fi settings":"Зберегти налаштування Wi-Fi",
+"The clock restarts if the network settings changed.":"Якщо налаштування мережі змінилися, годинник перезапуститься.",
+"Status":"Стан",
+"Loading...":"Завантаження...",
+"Update":"Оновлення",
+"Firmware file":"Файл прошивки",
+"Install firmware":"Встановити прошивку",
+"Choose a firmware.bin file made for this clock.":"Виберіть файл firmware.bin для цього годинника.",
+"Backup":"Резервна копія",
+"Download settings":"Завантажити налаштування",
+"Settings file":"Файл налаштувань",
+"Restore settings":"Відновити налаштування",
+"Password":"Пароль",
+"Username":"Ім’я користувача",
+"New password":"Новий пароль",
+"New password again":"Новий пароль ще раз",
+"Save password":"Зберегти пароль",
+"Remove password":"Видалити пароль",
+"Protects this page, updates and backups. The tray app keeps sending its readings, but it cannot see a new location or time zone while a password is set.":"Захищає цю сторінку, оновлення й резервні копії. Застосунок і далі надсилає дані, але не бачить нового розташування чи часового поясу, доки встановлено пароль.",
+"Restart or reset":"Перезапуск або скидання",
+"Restart":"Перезапустити",
+"Erase all settings":"Стерти всі налаштування",
+", based on":", на основі",
+". Weather data by":". Дані про погоду:",
+"Unsaved changes":"Незбережені зміни",
+"Undo":"Скасувати",
+"Save":"Зберегти",
+"Scanning...":"Пошук...",
+"No networks found":"Мереж не знайдено",
+"Scan failed":"Пошук не вдався",
+"Try again.":"Спробуйте ще раз.",
+"Searching...":"Пошук...",
+"No place found. Try another spelling, or enter coordinates under Advanced.":"Місце не знайдено. Спробуйте написати інакше або введіть координати в розділі «Додатково».",
+"Search needs internet in this browser. You can enter coordinates under Advanced.":"Для пошуку браузеру потрібен інтернет. Координати можна ввести в розділі «Додатково».",
+"Location and time zone filled in. Save to keep them.":"Розташування й часовий пояс заповнено. Збережіть їх.",
+"Location filled in. Check the time zone, then save.":"Розташування заповнено. Перевірте часовий пояс і збережіть.",
+"Current place":"Поточне місце",
+"A location is set.":"Розташування задано.",
+"No location yet. Weather needs one.":"Розташування ще не задано. Воно потрібне для погоди.",
+"(unchanged)":"(без змін)",
+"password":"пароль",
+"Saved":"Збережено",
+"Not saved":"Не збережено",
+"Max 4":"Не більше 4",
+"Add at least one network first":"Спершу додайте хоча б одну мережу",
+"The device name can use letters, digits and hyphens, up to 32":"Назва пристрою: латинські літери, цифри й дефіси, до 32",
+"The hotspot name needs 1 to 32 characters":"Назва точки доступу: від 1 до 32 символів",
+"The hotspot password needs 8 to 63 characters":"Пароль точки доступу: від 8 до 63 символів",
+"Type a hotspot password, or tick No password":"Введіть пароль точки доступу або позначте «Без пароля»",
+"Rename the clock? The tray app may lose it until you run its installer again. This page moves to":"Перейменувати годинник? Застосунок може втратити його, доки ви знову не запустите програму встановлення. Нова адреса сторінки:",
+"Saved. The clock is restarting...":"Збережено. Годинник перезапускається...",
+"A password is set.":"Пароль встановлено.",
+"No password is set. Anyone on your network can change these settings or the firmware. Set one if you share your network.":"Пароля немає. Будь-хто у вашій мережі може змінити ці налаштування чи прошивку. Встановіть пароль, якщо мережа спільна.",
+"The file contains your Wi-Fi passwords. Keep it private.":"У файлі є ваші паролі Wi-Fi. Нікому його не передавайте.",
+"The file leaves out Wi-Fi passwords unless you set a password for this page.":"Паролів Wi-Fi у файлі не буде, доки ви не встановите пароль для цієї сторінки.",
+"Type a new password first":"Спершу введіть новий пароль",
+"The passwords do not match":"Паролі не збігаються",
+"Password saved":"Пароль збережено",
+"Remove the password? Anyone on your network will be able to open this page.":"Видалити пароль? Будь-хто у вашій мережі зможе відкрити цю сторінку.",
+"Password removed":"Пароль видалено",
+"Not removed":"Не видалено",
+"Choose a settings file first":"Спершу виберіть файл налаштувань",
+"This is not a settings file":"Це не файл налаштувань",
+"This backup has no password for these networks, so they are left out. Add them on the Wi-Fi tab:":"У цій копії немає паролів для таких мереж, тож їх буде пропущено. Додайте їх на вкладці Wi-Fi:",
+"Replace the current settings and restart?":"Замінити поточні налаштування й перезапустити?",
+"Restored. The clock is restarting...":"Відновлено. Годинник перезапускається...",
+"Not restored":"Не відновлено",
+"Restart the clock?":"Перезапустити годинник?",
+"Restarting...":"Перезапуск...",
+"Erase all settings, including Wi-Fi, and restart?":"Стерти всі налаштування разом із Wi-Fi й перезапустити?",
+"Erased. Connect to the setup hotspot to start again.":"Стерто. Щоб почати знову, під’єднайтеся до точки доступу для налаштування.",
+"Choose a firmware file first":"Спершу виберіть файл прошивки",
+"Sending...":"Надсилання...",
+"Installed. The clock is restarting; reload this page in a moment.":"Встановлено. Годинник перезапускається; оновіть сторінку за мить.",
+"Not installed":"Не встановлено",
+"The connection was lost. Check the clock before trying again.":"З’єднання втрачено. Перш ніж пробувати знову, перевірте годинник.",
+"Helper error":"Помилка помічника",
+"No recent data":"Немає свіжих даних",
+"Not connected":"Не під’єднано",
+"5-hour":"5 годин:",
+"weekly":"тиждень:",
+"No data yet. Is the tray app running?":"Даних ще немає. Чи запущено застосунок?",
+"Connected, but no calendar is available":"Під’єднано, але календар недоступний",
+"Connected, showing tomorrow":"Під’єднано, показує завтра",
+"Connected, showing today":"Під’єднано, показує сьогодні",
+"Setup mode":"Режим налаштування",
+"Set your location to see the weather.":"Щоб бачити погоду, задайте розташування.",
+"The last weather update failed. The clock will try again.":"Останнє оновлення погоди не вдалося. Годинник спробує ще раз.",
+"Waiting for the first weather update.":"Очікування першого оновлення погоди.",
+"Needs your location.":"Потрібне ваше розташування.",
+"Version":"Версія",
+"Address":"Адреса",
+"Clock":"Час",
+"Waiting for internet time":"Очікування часу з інтернету",
+"Running for":"Працює",
+"Free memory":"Вільна пам’ять",
+"largest block":"найбільший блок",
+"Last restart":"Останній перезапуск",
+"Last Wi-Fi failure":"Остання помилка Wi-Fi",
+"Last crash":"Останній збій",
+"Clear":"Очистити",
+"Not responding":"Не відповідає",
+"Could not load settings":"Не вдалося завантажити налаштування",
+"Waiting for the clock (NTP)...":"Очікування точного часу...",
+"Set the device location above.":"Задайте розташування годинника.",
+"Today:":"Сьогодні:",
+"Fades start at sunrise and at sunset.":"Зміна починається на сході й на заході.",
+"Brightness now:":"Яскравість зараз:"};
+function tr(s){return LANG==='uk'&&UK[s]||s}
+// The texts of the markup, with where they stand.
+function readPage(){var w=document.createTreeWalker(document.body,4),n;
+ while(n=w.nextNode())if(/[A-Za-z]/.test(n.nodeValue)&&n.parentNode.tagName!=='SCRIPT'&&!n.parentNode.closest('#lang'))PAGE.push([n,'nodeValue',n.nodeValue]);
+ document.querySelectorAll('[placeholder],[aria-label]').forEach(function(e){['placeholder','ariaLabel'].forEach(function(k){if(e[k]&&e.id!=='lang')PAGE.push([e,k,e[k]])})})}
+function showLang(code){LANG=code==='uk'?'uk':'en';sv('lang',LANG);document.documentElement.lang=LANG;
+ PAGE.forEach(function(p){var s=p[2].trim();p[0][p[1]]=p[2].replace(s,function(){return tr(s)}).replace(/^\s+(?=[,.])/,'')})}
+// Saved at once: the clock's screen and the tray app follow.
+function pickLang(){var code=gv('lang'),old=LANG;showLang(code);showTexts();
+ return post('/api/config',{clock:{lang:code}}).then(function(){C.clock=Object.assign({},C.clock,{lang:code});toast(tr('Saved'))})
+  .catch(function(e){showLang(old);showTexts();toast(tr('Not saved')+': '+e.message)})}
+// Texts that depend on the settings; showStatus() has those of the status.
+function showTexts(){
+ var k=C.clock||{},w=C.weather||{},set=!!(C.auth||{}).passSet;
+ $('locMsg').textContent=k.lat||k.lon?(w.city?tr('Current place')+': '+w.city:tr('A location is set.')):tr('No location yet. Weather needs one.');
+ $('authState').textContent=tr(set?'A password is set.':'No password is set. Anyone on your network can change these settings or the firmware. Set one if you share your network.');
+ $('exportHint').textContent=tr(set?'The file contains your Wi-Fi passwords. Keep it private.':'The file leaves out Wi-Fi passwords unless you set a password for this page.');
+ $('apPass').placeholder=C.apPassSet?tr('(unchanged)'):'';wifiTexts();
+ if(S)showStatus(S)}
+function wifiTexts(){document.querySelectorAll('#wifiTable .wp').forEach(function(e){
+ e.dataset.en=e.dataset.en||e.placeholder;e.placeholder=tr(e.dataset.en)})}
+// The one-letter units of the screen, as dashUnits() has them.
+function units(s){return LANG==='uk'?s.replace(/[dhm]/g,function(c){return {d:'д',h:'г',m:'х'}[c]}):s}
 
 // preview: keep in step with src/features/dash/DashMode.cpp
 var MC={amber:'#ffa500',claude:'#d97757',teal:'#10a37f',green:'#84ff00',dim:'#848284',
@@ -231,8 +452,8 @@ var MC={amber:'#ffa500',claude:'#d97757',teal:'#10a37f',green:'#84ff00',dim:'#84
 function mtxt(c,s,x,y,sz,col,heightScale){s=String(s);if(!s.length)return;c.save();c.fillStyle=col;
  c.font=(8*(heightScale||sz))+'px ui-monospace,Consolas,monospace';c.textBaseline='top';
  var w=c.measureText(s).width||1;c.translate(x,y);c.scale((6*sz*s.length)/w,1);c.fillText(s,0,0);c.restore();}
-function mshort(m){if(m<=0)return'now';var d=Math.floor(m/1440),h=Math.floor((m%1440)/60),n=m%60;
- return d>0?(d+'d'+h+'h'):h>0?(h+'h'+(n<10?'0':'')+n+'m'):(n+'m')}
+function mshort(m){if(m<=0)return LANG==='uk'?'зараз':'now';var d=Math.floor(m/1440),h=Math.floor((m%1440)/60),n=m%60;
+ return units(d>0?(d+'d'+h+'h'):h>0?(h+'h'+(n<10?'0':'')+n+'m'):(n+'m'))}
 function micon(c,cx,cy,kind,isDay,scale){var r=9*(scale||1);c.save();
  if(kind===0){c.fillStyle=isDay?MC.amber:'#c6c6c6';c.beginPath();c.arc(cx,cy,r,0,7);c.fill();
   if(!isDay){c.fillStyle='#000';c.beginPath();c.arc(cx+r/2,cy-r/3,r,0,7);c.fill();}}
@@ -242,7 +463,8 @@ function micon(c,cx,cy,kind,isDay,scale){var r=9*(scale||1);c.save();
    for(var i=0;i<3;i++){c.beginPath();c.moveTo(cx-6+i*6,cy+9);c.lineTo(cx-8+i*6,cy+15);c.stroke();}}
   if(kind===7){c.fillStyle='#ffff00';c.beginPath();c.moveTo(cx-2,cy+8);c.lineTo(cx+4,cy+8);c.lineTo(cx-1,cy+16);c.fill();}}
  c.restore();}
-var MDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var MDAY={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],uk:['Нд','Пн','Вт','Ср','Чт','Пт','Сб']},
+ MMON=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
 
 function mrow(c,y,label,available,pct,reset,windowMinutes,brand,unavailable,scale){
  var height=7*scale;
@@ -288,11 +510,11 @@ function mdrawAll(c,st,cfg){
  mheader(c,st,cfg);c.restore();
  var layout=MLAYOUT[accounts.length-1];
  accounts.forEach(function(a,i){
-  var y=layout[0]+i*layout[2],d=a.d,unavailable=d.fresh?'--':d.error?'error':'wait';
+  var y=layout[0]+i*layout[2],d=a.d,unavailable=d.fresh?'--':LANG==='uk'?(d.error?'збій':'чекаю'):d.error?'error':'wait';
   c.fillStyle=MC.rule;c.fillRect(2,100+i*layout[2],236,1);
   if(a.weeklyOnly)y-=Math.floor(layout[1]/2);
-  else mrow(c,y,'5h',d.fresh&&a.s,d.s,d.sr,5*60,a.brand,unavailable,layout[3]);
-  mrow(c,y+layout[1],'7d',d.fresh,d.w,d.wr,7*24*60,a.brand,unavailable,layout[3]);
+  else mrow(c,y,units('5h'),d.fresh&&a.s,d.s,d.sr,5*60,a.brand,unavailable,layout[3]);
+  mrow(c,y+layout[1],units('7d'),d.fresh,d.w,d.wr,7*24*60,a.brand,unavailable,layout[3]);
  });
 }
 
@@ -305,12 +527,12 @@ function mheader(c,st,cfg){
   var digits=parts[1].split(':'),hour=Number(digits[0]);
   var h=w.format24h===false?(hour+11)%12+1:hour;
   clock=String(h).padStart(2,'0')+':'+digits[1];
-  if(w.format24h===false) mtxt(c,hour<12?'AM':'PM',100,39,2,MC.dim,1);
+  if(w.format24h===false) mtxt(c,LANG==='uk'?(hour<12?'дп':'пп'):hour<12?'AM':'PM',100,39,2,MC.dim,1);
   var d=new Date(parts.join('T'));
   if(!Number.isNaN(d.getTime())){
    var day=String(d.getDate()).padStart(2,'0');
-   var month=d.toLocaleString('en',{month:'short'});
-   mtxt(c,MDAY[d.getDay()]+' '+day+' '+month,2,47,2,MC.white,2);
+   var month=LANG==='uk'?MMON[d.getMonth()]:d.toLocaleString('en',{month:'short'});
+   mtxt(c,MDAY[LANG][d.getDay()]+' '+day+' '+month,2,47,2,MC.white,2);
   }
  }
  mtxt(c,clock,2,3,4,MC.amber,5);
@@ -322,7 +544,7 @@ function mheader(c,st,cfg){
   var firstHour=width===180?6:8;
   var barY=tomorrow?75:66,barHeight=88-barY;
   var elapsed=tomorrow||hour===undefined?0:((hour-firstHour)*60+Number(digits[1]))/6;
-  if(tomorrow)mtxt(c,'TOMORROW',2,65,2,MC.amber,1);
+  if(tomorrow)mtxt(c,LANG==='uk'?'ЗАВТРА':'TOMORROW',2,65,2,MC.amber,1);
   for(var i=0;i<width;i++){
    var past=i+1<=elapsed;
    c.fillStyle=plan[i]==='2'?(past?'#384f6d':'#709eda'):(past?'#181b21':'#303743');
@@ -341,7 +563,7 @@ function mheader(c,st,cfg){
    c.fillStyle=MC.white;c.fillRect(2+Math.min(width-2,Math.floor(((hour-firstHour)*60+Number(digits[1]))/6)),65,2,24);
   }
  }else if(!w.city&&!(place.lat||place.lon)){   // a new clock tells where to set it up
-  mtxt(c,'SET UP AT',2,65,2,MC.dim,1);mtxt(c,(st.ip||'').slice(0,15),2,77,2,MC.white);
+  mtxt(c,LANG==='uk'?'ВІДКРИЙТЕ':'SET UP AT',2,65,2,MC.dim,1);mtxt(c,(st.ip||'').slice(0,15),2,77,2,MC.white);
  }else mtxt(c,(w.city||'').slice(0,10),2,81,2,MC.dim);
  var kind=plan[width];
  var symbol={w:'🚶',d:'💧',r:'☂',s:'☀',e:'🌧'}[kind];
@@ -350,7 +572,7 @@ function mheader(c,st,cfg){
   c.save();c.fillStyle=kind==='w'?'#8edca8':kind==='s'?MC.amber:'#75baff';
   c.font='16px sans-serif';c.textBaseline='middle';c.fillText(symbol,182,centerY);
   if(kind==='d'){c.strokeStyle=c.fillStyle;c.beginPath();c.moveTo(183,centerY+9);c.lineTo(200,centerY-9);c.stroke()}
-  var countdown=plan.slice(width+1);
+  var countdown=units(plan.slice(width+1));
   mtxt(c,countdown,240-12*countdown.length,centerY-10,2,c.fillStyle);c.restore();
  }
  if(wxOn){
@@ -358,7 +580,7 @@ function mheader(c,st,cfg){
   micon(c,149,32,wx.kind,wx.isDay,1);
   mtemperature(c,132,wx.temp);
   if(wx.next){
-   mtxt(c,wx.isDay?'NIGHT':'DAY',180,2,2,MC.dim);
+   mtxt(c,LANG==='uk'?(wx.isDay?'НІЧ':'ДЕНЬ'):wx.isDay?'NIGHT':'DAY',180,2,2,MC.dim);
    micon(c,210,32,wx.next.kind,!wx.isDay,1);
    mtemperature(c,192,wx.next.temp);
   }
@@ -375,22 +597,22 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 // location: a picked place also fills the time zone and the short name
 var PLACES=[],ZONES={'Europe/Kiev':'Europe/Kyiv','Asia/Calcutta':'Asia/Kolkata','Asia/Saigon':'Asia/Ho_Chi_Minh','Asia/Katmandu':'Asia/Kathmandu','America/Buenos_Aires':'America/Argentina/Buenos_Aires'};
 function knownZone(z){z=ZONES[z]||z;return z in TZMAP?z:''}
-// The screen's font has only plain Latin letters: São Paulo becomes Sao Paulo.
+// The screen has plain Latin and the Ukrainian letters: São Paulo becomes Sao Paulo.
 var LETTERS={'ß':'ss','æ':'ae','Æ':'Ae','ø':'o','Ø':'O','œ':'oe','Œ':'Oe','ł':'l','Ł':'L','đ':'d','Đ':'D','ð':'d','Ð':'D','þ':'th','Þ':'Th','ı':'i'};
-function plainName(s){return s.replace(/[^ -~]/g,function(c){return LETTERS[c]||c}).normalize('NFD').replace(/[^ -~]/g,'').trim().slice(0,10).trim()}
+function plainName(s){return s.normalize('NFC').replace(/[^ -~]/g,function(c){return /[А-ЩЬЮЯа-щьюяЄІЇҐєіїґ]/.test(c)?c:c==='’'?"'":LETTERS[c]||c.normalize('NFD').replace(/[^ -~]/g,'')}).trim().slice(0,10).trim()}
 function placeSearch(){var q=gv('locQ').trim();if(!q)return;
- $('locMsg').textContent='Searching...';
- return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=5&language=en&format=json')
+ $('locMsg').textContent=tr('Searching...');
+ return fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=5&language='+LANG+'&format=json')
  .then(function(r){return r.json()}).then(function(d){
   PLACES=d.results||[];var sel=$('locRes');sel.textContent='';sel.hidden=$('locResLabel').hidden=!PLACES.length;
-  if(!PLACES.length){$('locMsg').textContent='No place found. Try another spelling, or enter coordinates under Advanced.';return}
+  if(!PLACES.length){$('locMsg').textContent=tr('No place found. Try another spelling, or enter coordinates under Advanced.');return}
   PLACES.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=[p.name,p.admin1,p.country].filter(Boolean).join(', ');sel.appendChild(o)});
   placePick()})
- .catch(function(){$('locMsg').textContent='Search needs internet in this browser. You can enter coordinates under Advanced.'})}
+ .catch(function(){$('locMsg').textContent=tr('Search needs internet in this browser. You can enter coordinates under Advanced.')})}
 function placePick(){var p=PLACES[+gv('locRes')];if(!p)return;
  sv('locLat',p.latitude.toFixed(4));sv('locLon',p.longitude.toFixed(4));sv('city',plainName(p.name));
  var z=knownZone(p.timezone);if(z)sv('tz',z);
- $('locMsg').textContent=z?'Location and time zone filled in. Save to keep them.':'Location filled in. Check the time zone, then save.';
+ $('locMsg').textContent=tr(z?'Location and time zone filled in. Save to keep them.':'Location filled in. Check the time zone, then save.');
  changed()}
 
 // dashboard form
@@ -406,12 +628,11 @@ function refreshForm(){
  draw()}
 function changed(){dirty=true;$('savebar').classList.add('show');refreshForm()}
 $('dashboard').addEventListener('input',function(e){if(e.target.id!=='locQ'&&e.target.id!=='locRes')changed()});
-function fill(c){C=c;
+function fill(c){C=c;showLang((c.clock||{}).lang);showTexts();
  var w=c.weather||{},k=c.clock||{},u=c.usage||{},x=c.codex||{},d=c.display||{};
  fillTz();
  if(k.tz&&!(k.tz in TZMAP)){var o=document.createElement('option');o.value=o.textContent=k.tz;$('tz').appendChild(o)}
  sv('tz',k.tz||'');sv('locLat',k.lat||'');sv('locLon',k.lon||'');sv('city',w.city);
- $('locMsg').textContent=k.lat||k.lon?(w.city?'Current place: '+w.city:'A location is set.'):'No location yet. Weather needs one.';
  sv('timeFormat',w.format24h===false?'12':'24');
  sc('weatherOn',w.enabled!==false);sc('humidity',w.showHumidity!==false);sv('units',w.unitsF?'F':'C');
  sv('relayUrl',w.webhookUrl);sv('weatherPoll',Math.round((w.pollSec||900)/60));
@@ -429,7 +650,7 @@ function fill(c){C=c;
  refreshForm()}
 function fillNetwork(c){
  renderWifi(c.wifi||[]);sv('hostname',c.hostname);$('hostHint').textContent=c.hostname||'';
- sv('apSsid',c.apSsid);sv('apPass','');$('apPass').placeholder=c.apPassSet?'(unchanged)':'';sc('apOpen',!c.apPassSet);apOpenChanged();
+ sv('apSsid',c.apSsid);sv('apPass','');sc('apOpen',!c.apPassSet);apOpenChanged();
  authShow(c.auth||{})}
 // Only what this page shows. The device keeps every setting a save leaves out.
 function collect(){
@@ -449,7 +670,7 @@ function merged(sent){var c=Object.assign({},C);
  Object.keys(sent).forEach(function(k){var v=sent[k];c[k]=v&&typeof v==='object'?Object.assign({},c[k],v):v});return c}
 function save(){var sent=collect();$('saveBtn').disabled=true;
  return post('/api/config',sent).then(function(){return j('/api/config').catch(function(){return merged(sent)}).then(function(c){fill(c);toast('Saved')})})
-  .catch(function(e){toast('Not saved: '+e.message)}).then(function(){$('saveBtn').disabled=false;return loadStatus()})}
+  .catch(function(e){toast(tr('Not saved')+': '+e.message)}).then(function(){$('saveBtn').disabled=false;return loadStatus()})}
 function undo(){fill(C)}
 
 // Wi-Fi, saved on its own because it can restart the clock
@@ -464,23 +685,21 @@ function saveWifi(){var o=collectNetwork();
  if(!o.apSsid.trim()||bytes(o.apSsid)>32){toast('The hotspot name needs 1 to 32 characters');return}
  if(o.apPass&&(bytes(o.apPass)<8||bytes(o.apPass)>63)){toast('The hotspot password needs 8 to 63 characters');return}
  if(!gc('apOpen')&&!o.apPass&&!C.apPassSet){toast('Type a hotspot password, or tick No password');return}
- if(C.hostname&&o.hostname!==C.hostname&&!confirm('Rename the clock? This page moves to http://'+o.hostname+'.local, and the tray app may lose the clock until you run its installer again.'))return;
+ if(C.hostname&&o.hostname!==C.hostname&&!confirm(tr('Rename the clock? The tray app may lose it until you run its installer again. This page moves to')+' http://'+o.hostname+'.local'))return;
  return post('/api/config',o).then(function(r){toast(r.reboot?'Saved. The clock is restarting...':'Saved');
   C.hostname=o.hostname;C.apSsid=o.apSsid;$('hostHint').textContent=o.hostname;
   if('apPass' in o)C.apPassSet=!!o.apPass;
-  sv('apPass','');$('apPass').placeholder=C.apPassSet?'(unchanged)':''}).catch(function(e){toast('Not saved: '+e.message)})}
+  sv('apPass','');showTexts()}).catch(function(e){toast(tr('Not saved')+': '+e.message)})}
 
 // password
-function authShow(a){var set=!!a.passSet;sv('authUser',a.user||'admin');sv('authPass','');sv('authPass2','');
- $('authRemoveBtn').hidden=!set;
- $('authState').textContent=set?'A password is set.':'No password is set. Anyone on your network can change these settings or the firmware. Set one if you share your network.';
- $('exportHint').textContent=set?'The file contains your Wi-Fi passwords. Keep it private.':'The file leaves out Wi-Fi passwords unless you set a password for this page.'}
+function authShow(a){C.auth=a;sv('authUser',a.user||'admin');sv('authPass','');sv('authPass2','');
+ $('authRemoveBtn').hidden=!a.passSet;showTexts()}
 function savePassword(){var p=gv('authPass');
  if(!p){toast('Type a new password first');return}
  if(p!==gv('authPass2')){toast('The passwords do not match');return}
- return post('/api/config',{auth:{user:gv('authUser')||'admin',pass:p}}).then(function(){authShow({passSet:true,user:gv('authUser')});toast('Password saved')}).catch(function(e){toast('Not saved: '+e.message)})}
-function removePassword(){if(!confirm('Remove the password? Anyone on your network will be able to open this page.'))return;
- return post('/api/config',{auth:{removePass:true}}).then(function(){authShow({user:gv('authUser')});toast('Password removed')}).catch(function(e){toast('Not removed: '+e.message)})}
+ return post('/api/config',{auth:{user:gv('authUser')||'admin',pass:p}}).then(function(){authShow({passSet:true,user:gv('authUser')});toast('Password saved')}).catch(function(e){toast(tr('Not saved')+': '+e.message)})}
+function removePassword(){if(!confirm(tr('Remove the password? Anyone on your network will be able to open this page.')))return;
+ return post('/api/config',{auth:{removePass:true}}).then(function(){authShow({user:gv('authUser')});toast('Password removed')}).catch(function(e){toast(tr('Not removed')+': '+e.message)})}
 
 // maintenance
 // A backup made without a page password has no Wi-Fi passwords. Networks whose
@@ -495,15 +714,15 @@ function importCfg(){var f=$('cfgFile').files[0];if(!f){toast('Choose a settings
  return f.text().then(function(t){try{t=JSON.parse(t)}catch(e){t=null}
   if(!t||typeof t.hostname!=='string'){toast('This is not a settings file');return}
   var lost=dropLostWifi(t);
-  if(confirm((lost.length?'This backup has no password for '+lost.join(', ')+', so that Wi-Fi is left out. Add it on the Wi-Fi tab.\n\n':'')+'Replace the current settings and restart?'))return post('/api/import',t).then(function(){toast('Restored. The clock is restarting...')})}).catch(function(e){toast('Not restored: '+e.message)})}
-function reboot(){if(confirm('Restart the clock?'))post('/api/reboot',{}).then(function(){toast('Restarting...')}).catch(function(e){toast(e.message)})}
-function factory(){if(confirm('Erase all settings, including Wi-Fi, and restart?'))post('/api/factory',{}).then(function(){C.wifi=[];toast('Erased. Connect to the setup hotspot to start again.')}).catch(function(e){toast(e.message)})}
+  if(confirm((lost.length?tr('This backup has no password for these networks, so they are left out. Add them on the Wi-Fi tab:')+' '+lost.join(', ')+'\n\n':'')+tr('Replace the current settings and restart?')))return post('/api/import',t).then(function(){toast('Restored. The clock is restarting...')})}).catch(function(e){toast(tr('Not restored')+': '+e.message)})}
+function reboot(){if(confirm(tr('Restart the clock?')))post('/api/reboot',{}).then(function(){toast('Restarting...')}).catch(function(e){toast(e.message)})}
+function factory(){if(confirm(tr('Erase all settings, including Wi-Fi, and restart?')))post('/api/factory',{}).then(function(){C.wifi=[];toast('Erased. Connect to the setup hotspot to start again.')}).catch(function(e){toast(e.message)})}
 function clearCrash(){post('/api/crash/clear',{}).then(loadStatus).catch(function(e){toast(e.message)})}
 function upload(){var f=$('fw').files[0];if(!f){toast('Choose a firmware file first');return}
  var d=new FormData(),x=new XMLHttpRequest();d.append('firmware',f,f.name);$('upBtn').disabled=true;x.open('POST','/update');
- x.upload.onprogress=function(e){if(e.lengthComputable)$('upMsg').textContent='Sending... '+Math.round(100*e.loaded/e.total)+'%'};
- x.onload=function(){$('upBtn').disabled=false;$('upMsg').textContent=x.status===200?'Installed. The clock is restarting; reload this page in a moment.':'Not installed: '+x.responseText};
- x.onerror=function(){$('upBtn').disabled=false;$('upMsg').textContent='The connection was lost. Check the clock before trying again.'};
+ x.upload.onprogress=function(e){if(e.lengthComputable)$('upMsg').textContent=tr('Sending...')+' '+Math.round(100*e.loaded/e.total)+'%'};
+ x.onload=function(){$('upBtn').disabled=false;$('upMsg').textContent=x.status===200?tr('Installed. The clock is restarting; reload this page in a moment.'):tr('Not installed')+': '+x.responseText};
+ x.onerror=function(){$('upBtn').disabled=false;$('upMsg').textContent=tr('The connection was lost. Check the clock before trying again.')};
  x.send(d)}
 
 // status
@@ -513,35 +732,38 @@ function draw(){var ctx=$('preview').getContext('2d'),f=collect(),s=Object.assig
   s.wx=Object.assign({},s.wx,{temp:toUnit(s.wx.temp,a,b)});
   if(s.wx.next)s.wx.next=Object.assign({},s.wx.next,{temp:toUnit(s.wx.next.temp,a,b)})}
  ctx.setTransform(2,0,0,2,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,240,240);mdrawAll(ctx,s,f)}
-function meterText(d){if(!d||!d.fresh)return d&&d.error?'Helper error':d&&d.valid?'No recent data':'Not connected';
- return (d.s>=0?'5-hour '+Math.round(d.s)+'%, ':'')+'weekly '+Math.round(d.w)+'%'}
-function planText(p){if(!p)return 'No data yet. Is the tray app running?';
- if(p[0]==='3')return 'Connected, but no calendar is available';
- return p.slice(-1)==='t'?'Connected, showing tomorrow':'Connected, showing today'}
-function kv(k,v){return '<div class="kv"><span>'+k+'</span><span>'+v+'</span></div>'}
+function meterText(d){if(!d||!d.fresh)return tr(d&&d.error?'Helper error':d&&d.valid?'No recent data':'Not connected');
+ return (d.s>=0?tr('5-hour')+' '+Math.round(d.s)+'%, ':'')+tr('weekly')+' '+Math.round(d.w)+'%'}
+function planText(p){if(!p)return tr('No data yet. Is the tray app running?');
+ if(p[0]==='3')return tr('Connected, but no calendar is available');
+ return tr(p.slice(-1)==='t'?'Connected, showing tomorrow':'Connected, showing today')}
+function runTime(s){return LANG==='uk'?fmtUp(s).replace('d',' д').replace('h',' год').replace('m',' хв'):fmtUp(s)}
+function sunText(k,s){var t=sunNowText(k,s);if(!t||UK[t])return t&&tr(t);
+ ['Today:','Fades start at sunrise and at sunset.','Brightness now:'].forEach(function(p){t=t.replace(p,tr(p))});return t}
+function kv(k,v){return '<div class="kv"><span>'+tr(k)+'</span><span>'+v+'</span></div>'}
 function showStatus(s){S=s;
- $('hi').textContent=s.mode==='ap'?'Setup mode':s.ip||'';$('ver').textContent=s.version||'';
+ $('hi').textContent=s.mode==='ap'?tr('Setup mode'):s.ip||'';$('ver').textContent=s.version||'';
  $('claudeState').textContent=meterText(s.claude);$('codexState').textContent=meterText(s.codex);
- $('otherState').textContent=meterText(s.other);$('otherName').textContent=s.otherName||'Other';
+ $('otherState').textContent=meterText(s.other);$('otherName').textContent=s.otherName||tr('Other');
  $('planState').textContent=planText(s.plan);
  var wx=s.wx||{},w=C.weather||{},k=C.clock||{};
- $('weatherState').textContent=w.enabled===false?'':!(k.lat||k.lon)?'Set your location to see the weather.':wx.error?'The last weather update failed. The clock will try again.':wx.valid?'':'Waiting for the first weather update.';
- $('sunNow').textContent=sunNowText(k,s)||(k.lat||k.lon?'':'Needs your location.');
+ $('weatherState').textContent=tr(w.enabled===false?'':!(k.lat||k.lon)?'Set your location to see the weather.':wx.error?'The last weather update failed. The clock will try again.':wx.valid?'':'Waiting for the first weather update.');
+ $('sunNow').textContent=sunText(k,s)||(k.lat||k.lon?'':tr('Needs your location.'));
  $('statusBox').innerHTML=kv('Version',esc(s.version))+kv('Wi-Fi',esc(s.ssid||'-')+(s.rssi?' ('+s.rssi+' dBm)':''))+kv('Address',esc(s.ip||'-'))+
-  kv('Clock',esc(s.synced?s.time:'Waiting for internet time'))+kv('Running for',fmtUp(s.uptime))+kv('Free memory',s.heap+' B, largest block '+(s.maxblk||'-')+' B')+kv('Last restart',esc(s.reset||'-'))+
+  kv('Clock',esc(s.synced?s.time:tr('Waiting for internet time')))+kv('Running for',runTime(s.uptime))+kv('Free memory',s.heap+' B, '+tr('largest block')+' '+(s.maxblk||'-')+' B')+kv('Last restart',esc(s.reset||'-'))+
   (s.wifiFail?kv('Last Wi-Fi failure',esc(s.wifiFail)):'')+
-  (s.lastCrash?kv('Last crash',esc(crashLine(s.lastCrash))+' <button class="btn sec" onclick="clearCrash()">Clear</button>'):'');
+  (s.lastCrash?kv('Last crash',esc(crashLine(s.lastCrash))+' <button class="btn sec" onclick="clearCrash()">'+tr('Clear')+'</button>'):'');
  draw()}
 // The clock answers one request at a time, so the next read waits for the last.
 var timer=0,reading=null;
 function loadStatus(){clearTimeout(timer);if(reading)return reading;
  var ac=new AbortController(),kill=setTimeout(function(){ac.abort()},8000);
- reading=j('/api/status',{signal:ac.signal}).then(showStatus).catch(function(){$('hi').textContent='Not responding'}).then(function(){
+ reading=j('/api/status',{signal:ac.signal}).then(showStatus).catch(function(){$('hi').textContent=tr('Not responding')}).then(function(){
   clearTimeout(kill);reading=null;if(!document.hidden)timer=setTimeout(loadStatus,5000)});
  return reading}
 document.addEventListener('visibilitychange',function(){if(document.hidden)clearTimeout(timer);else loadStatus()});
 function start(){return j('/api/config').then(function(c){fill(c);fillNetwork(c);return loadStatus()}).then(function(){if(S&&S.mode==='ap')showTab('wifi')})
- .catch(function(e){$('hi').textContent='Could not load settings';toast('Could not load settings: '+e.message);setTimeout(start,5000)})}
-start();
+ .catch(function(e){$('hi').textContent=tr('Could not load settings');toast(tr('Could not load settings')+': '+e.message);setTimeout(start,5000)})}
+readPage();start();
 </script>
 </body></html>

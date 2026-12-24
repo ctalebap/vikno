@@ -8,7 +8,7 @@ const zlib=require('node:zlib');
 const packed=fs.readFileSync('src/vikno_html.h','utf8').split('PROGMEM = {')[1];
 const html=zlib.gunzipSync(Buffer.from(packed.match(/0x[0-9a-f]{2}/g).map(Number))).toString();
 const script=/<script>([\s\S]*)<\/script>/.exec(html)[1];
-const start=script.indexOf('var MC={'),end=script.indexOf('// tabs');
+const start=script.indexOf('var LANG='),end=script.indexOf('// tabs');
 assert.ok(start>=0&&end>start);
 const page=vm.createContext({});
 vm.runInContext(script.slice(start,end),page);
@@ -54,6 +54,13 @@ for(const plan of ['','3'.repeat(180)+'-'])
  texts.length=0;page.mdrawAll(c,{ip:'192.0.2.7'},{weather:{},clock:{lat:1,lon:2}});assert.ok(!texts.includes('192.0.2.7'));
 }
 
+{ // The preview speaks the language of the clock.
+ page.LANG='uk';const {texts}=draw(strip+'d3h+t','2026-12-23 21:30');
+ for(const s of ['Ср 23 гру','ЗАВТРА','3г+'])assert.ok(texts.some(t=>t.s===s),s);
+ assert.deepEqual([page.mshort(0),page.mshort(309),page.mshort(4260)],['зараз','5г09х','2д23г']);
+ page.LANG='en';assert.equal(page.mshort(309),'5h09m');
+}
+
 // ---- layouts for zero to three accounts ----
 function accounts(set,st){
  const rects=[],texts=[],stack=[];let ox=0,oy=0;
@@ -86,6 +93,18 @@ assert.deepEqual(accounts({claude:'off'},{claude:seen,codex:seen}).rows,[122,180
 const dash=fs.readFileSync('src/features/dash/DashMode.cpp','utf8');
 assert.deepEqual(JSON.parse(/METERS\[\] = (.+);/.exec(dash)[1].replace(/{/g,'[').replace(/}/g,']')),JSON.parse(JSON.stringify(page.MLAYOUT)));
 
+// ---- every text has its Ukrainian, and none is left over ----
+{
+ const markup=html.slice(html.indexOf('<body>'),html.indexOf('<script>')).replace(/<select id="lang".*?<\/select>/,''),UK=page.UK;
+ const names=/^(Vikno|Wi-Fi|Claude|Codex|RGB|°|\.local|http:\/\/|smalltv-mod|Open-Meteo\.com|[\d°%.\s-]*)$/;
+ const texts=[...markup.matchAll(/>([^<>]+)</g),...markup.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map(m=>m[1].trim()).filter(t=>!names.test(t)&&!/^http/.test(t));
+ for(const t of texts)assert.ok(UK[t],'no Ukrainian for: '+t);
+ const code=script.replace(/var UK=\{[\s\S]*?\n?\};/,'');
+ for(const m of code.matchAll(/\b(?:tr|toast|kv)\('([^']+)'/g))if(m[1]!=='Wi-Fi')assert.ok(UK[m[1]],'no Ukrainian for: '+m[1]);
+ for(const k of Object.keys(UK))assert.ok(texts.includes(k)||code.includes("'"+k+"'")||code.includes('"'+k+'"')||code.includes(k),'unused: '+k);
+ for(const [k,v] of Object.entries(UK))assert.ok(/[А-яЄІЇҐєіїґ]/.test(v),k);
+}
+
 // ---- the form, on a minimal fake page ----
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(new Set(ids).size,ids.length,'ids are unique');
@@ -104,7 +123,7 @@ function open(config,status,zone='Europe/Kiev'){
  const world={console,Promise,Date,Math,JSON,Object,Number,String,parseInt,parseFloat,isNaN,encodeURIComponent,AbortController,TextEncoder,
   setTimeout:()=>0,clearTimeout(){},confirm:()=>true,location:{},
   Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:zone})})},
-  document:{hidden:false,getElementById:id=>els[id],querySelectorAll:()=>[],createElement:()=>element(''),addEventListener(){}},
+  document:{hidden:false,body:{},documentElement:{},createTreeWalker:()=>({nextNode:()=>null}),getElementById:id=>els[id],querySelectorAll:()=>[],createElement:()=>element(''),addEventListener(){}},
   fetch(url,opt){
    if(opt&&opt.method==='POST'){posts.push([url,JSON.parse(opt.body)]);return Promise.resolve({ok:true,json:async()=>({ok:true})})}
    return Promise.resolve({ok:true,json:async()=>JSON.parse(JSON.stringify(url==='/api/config'?config:status))})}};
@@ -161,8 +180,17 @@ const status={mode:'sta',ip:'192.0.2.1',version:'<b>1</b>',ssid:'<i>net</i>',syn
  p.world.confirm=()=>false;p.els.hostname.value='desk';p.world.saveWifi();assert.equal(p.posts.length,before,'a rename asks first');
  p.world.confirm=()=>true;await p.world.saveWifi();assert.equal(p.posts[before][1].hostname,'desk');
 
- // The screen's font: accents go, other scripts are left out.
- assert.deepEqual(['São Paulo','Malmö','Łódź','Kyiv','Київ','San Francisco'].map(p.world.plainName),['Sao Paulo','Malmo','Lodz','Kyiv','','San Franci']);
+ // The language is saved at once, on its own, and keeps unsaved changes.
+ {const n=p.posts.length;p.els.units.value='F';p.els.lang.value='uk';await p.world.pickLang();
+  assert.deepEqual(JSON.parse(JSON.stringify(p.posts[n])),['/api/config',{clock:{lang:'uk'}}]);
+  assert.equal(p.els.units.value,'F');assert.equal(p.els.toast.textContent,'Збережено');
+  assert.equal(p.els.claudeState.textContent,'5 годин: 13%, тиждень: 35%');assert.match(p.els.statusBox.innerHTML,/Версія/);
+  assert.equal(p.world.runTime(93780),'1 д 2 год 3 хв');
+  assert.ok(!('lang' in p.world.collect().clock),'a save leaves the language alone');
+  p.els.lang.value='en';await p.world.pickLang();assert.equal(p.els.claudeState.textContent,'5-hour 13%, weekly 35%');}
+
+ // The screen's font: accents go, scripts it lacks are left out.
+ assert.deepEqual(['São Paulo','Malmö','Łódź','Kyiv','Київ','Кам’янець-Подільський','東京','San Francisco'].map(p.world.plainName),['Sao Paulo','Malmo','Lodz','Kyiv','Київ','Кам\'янець-','','San Franci']);
 
  // Saved, but the settings could not be read back.
  const fetched=p.world.fetch;p.els.units.value='C';

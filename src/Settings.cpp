@@ -196,10 +196,20 @@ void WeatherSettings::fromJson(JsonObjectConst o) {
   }
   if (o["source"] == "direct") webhookUrl = "";   // older dashboard settings
   if (o["city"].is<const char*>()) {
-    // The screen's font has plain ASCII only.
+    // The screen has plain ASCII and the Ukrainian letters, two bytes each.
     city = "";
-    for (const char* c = o["city"]; *c && city.length() < 10; ++c)
-      if (*c >= ' ' && *c <= '~') city += *c;
+    int length = 0;
+    for (const char* c = o["city"]; *c && length < 10; ++c) {
+      if (*c >= ' ' && *c <= '~') {
+        city += *c;
+      } else if ((uint8_t)*c >= 0xD0 && (uint8_t)*c <= 0xD2 && ((uint8_t)c[1] & 0xC0) == 0x80) {
+        city += *c;
+        city += *++c;
+      } else {
+        continue;
+      }
+      ++length;
+    }
   }
   if (o["pollSec"].is<int>()) pollSec = constrain(o["pollSec"].as<int>(), 300, 21600);
   if (o["unitsF"].is<bool>()) unitsF = o["unitsF"];
@@ -262,7 +272,11 @@ void ClockSettings::fromJson(JsonObjectConst o) {
   if (o["tzPosix"].is<const char*>())     tzPosix = o["tzPosix"].as<String>();
   if (o["lang"].is<const char*>()) {
     const char* code = o["lang"];
+#if DASHBOARD_ONLY
+    if (!strcmp(code, "en") || !strcmp(code, "uk")) lang = code;   // DashText.h
+#else
     if (smalltv::languageIndex(code, strlen(code)) >= 0) lang = code;   // an unknown code keeps the old one
+#endif
   }
   if (o["nightEnabled"].is<bool>())       nightEnabled = o["nightEnabled"];
   if (o["nightStart"].is<const char*>())  nightStartMin = hhmmToMin(o["nightStart"], nightStartMin);

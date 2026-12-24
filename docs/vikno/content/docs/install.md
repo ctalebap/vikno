@@ -96,7 +96,7 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 - **No readings:** look in `%USERPROFILE%\.vikno\meters.log`.
 - **No Claude readings:** run `claude` in a terminal, then `/usage`. If it shows no
   limits, sign in or update Claude Code, and choose **Refresh all**.
-- **An event not readable:** the calendar line in the app's menu says so when an
+- **Events not readable:** the calendar line in the app's menu says so when an
   event has broken times or repeats more than about once an hour. The rest of the
   calendar still shows, but the walk hint stays off, because that event could be a
   meeting.

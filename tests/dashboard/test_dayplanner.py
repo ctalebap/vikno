@@ -1,12 +1,15 @@
 """Planner checks on synthetic calendars. Run with the tray's Python environment."""
 
 from datetime import datetime, timedelta
+import json
 import logging
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -16,10 +19,11 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import dayplanner
 from dayplanner import Planner, opportunity, read_events, retry_delay, show_tomorrow, timeline
+import language
 import metertray
 
 ZONE = ZoneInfo("Europe/Kyiv")
-CLOCK = {"tz": "Europe/Kyiv", "lat": 50.0, "lon": 30.0}
+CLOCK = {"tz": "Europe/Kyiv", "lat": 50.0, "lon": 30.0, "lang": "en"}
 FEED = ("", "https://calendar.test/a.ics")
 OTHER = ("", "https://calendar.test/b.ics")
 logging.disable(logging.CRITICAL)
@@ -110,7 +114,7 @@ class PlannerCase(unittest.TestCase):
         plan = self.sample(client)
         self.assertEqual(plan[100:110], "2" * 10)
         self.assertNotEqual(plan[180], "w")
-        self.assertIn("1 event not readable", self.planner.summary)
+        self.assertIn("events not readable: 1", self.planner.summary)
 
     def test_one_failed_feed_keeps_the_others_current(self):
         self.feeds = [FEED, OTHER]
@@ -362,6 +366,53 @@ class CodexReaderCase(unittest.TestCase):
         threads[0].join(5)
         self.assertFalse(threads[0].is_alive())
         self.assertTrue(server.rx.empty())
+
+
+class LanguageCase(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(language.use, "en")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        copy = mock.patch.object(dayplanner, "CLOCK_COPY", Path(folder.name) / "clock.json")
+        copy.start()
+        self.addCleanup(copy.stop)
+
+    def test_every_text_has_its_ukrainian(self):
+        tools = Path(language.__file__).parent
+        source = "".join((tools / name).read_text(encoding="utf-8") for name in ("metertray.py", "dayplanner.py"))
+        for text, ukrainian in language.UKRAINIAN.items():
+            self.assertIn(f'"{text}"', source)
+            fields = [sorted(re.findall(r"{\w+}", value)) for value in (text, ukrainian)]
+            self.assertEqual(*fields)
+        for text in re.findall(r'\btr\("([^"]+)"', source):
+            self.assertIn(text, language.UKRAINIAN)
+
+    def test_account_line(self):
+        meter = metertray.Meter("Claude", "http://clock.test/x", None)
+        language.use("uk")
+        self.assertEqual(meter.summary(detail=True), "Claude: очікування даних")
+        meter.snapshot = ({"s": 12, "sr": 135, "w": 53, "wr": 0}, time.monotonic(), "Last reading")
+        self.assertEqual(meter.summary(detail=True), "Claude: 5 год: 12% (оновлення через 2 год 15 хв) | "
+                                                     "7 дн: 53% (оновлення через мить) [останні дані]")
+        language.use("de")      # a language that the app lacks changes nothing
+        self.assertEqual(metertray.reset_text(0), "мить")
+        language.use("en")
+        self.assertIn("5h 12% used (resets in 2h 15m)", meter.summary(detail=True))
+
+    def test_follows_the_clock_even_with_a_password(self):
+        answers = {"/api/config": httpx.Response(401), "/api/plan": httpx.Response(200, text="OK uk")}
+        dayplanner.CLOCK_COPY.write_text(json.dumps(
+            {"base": "http://clock.test", "clock": CLOCK, "features": {}}), encoding="utf-8")
+        planner = Planner("http://clock.test")
+        stop = threading.Event()
+        transport = httpx.MockTransport(lambda request: answers[request.url.path])
+        real = httpx.Client
+        with (mock.patch.object(dayplanner.httpx, "Client", lambda **_: real(transport=transport)),
+              mock.patch.object(dayplanner, "read_feeds", lambda: []),
+              mock.patch.object(dayplanner, "forecast", side_effect=httpx.ConnectError("offline"))):
+            planner.refresh.set()
+            planner.run(stop, stop.set)
+        self.assertEqual(planner.summary, "Немає календарів · Прогноз недоступний")
 
 
 class PushCase(unittest.TestCase):

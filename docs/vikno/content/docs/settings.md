@@ -10,6 +10,8 @@ too: right-click its icon and choose **Open clock settings**.
 
 The preview shows changes before you save them.
 
+- **Language:** English or Ukrainian, at the top right. The page and the clock change at
+  once, the Windows app within a few minutes.
 - **Location and time:** search for your city. This sets the weather, the time
   zone and the walk times.
 - **Weather:** Celsius or Fahrenheit, with or without humidity.

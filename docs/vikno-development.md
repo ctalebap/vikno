@@ -152,6 +152,25 @@ scheduled task `Vikno tray`. Run the installer again after changing its code.
   above-pace treatment. The marker is a usage reference independent of provider
   reset timing.
 
+## Languages
+
+`clock.lang` (`en` or `uk`) is one setting for the screen, the settings page and
+the tray app. English text stays in the code, next to or as the key of its
+Ukrainian:
+
+- The clock: `TR("English", "Українська")` from `DashText.h`. Its Ukrainian
+  letters are drawn there, because the library's font has none. `dashText()` has
+  one buffer, so use a text before asking for the next.
+- The settings page: the `UK` table in `vikno.html`, by English text. Texts in the
+  markup are found by themselves; texts in the script go through `tr()`.
+- The tray app: `tools/language.py`. The clock answers each `/api/plan` with
+  `OK` and its language, because a password hides `/api/config`.
+- The installer: `T 'English' 'Українська'`. It follows Windows, or `-Language`.
+  `install-tray.ps1` needs its byte order mark.
+
+The tests fail on a text without its Ukrainian. The pictures of the Ukrainian
+guide are `docs/vikno/public/images/uk-*.png`.
+
 ## Merging upstream
 
 `webui.html` and `webui.h` are upstream's, unchanged: take their version in a

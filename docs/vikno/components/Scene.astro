@@ -1,7 +1,7 @@
 ---
 // The clock on a windowsill. The colours come from the variables in Home.astro,
 // so the same drawing serves midday and evening.
-const { base, alt } = Astro.props;
+const { base, shot, alt } = Astro.props;
 const lights: [number, number, string][] = [
   [94, 182, '#ff5d5d'], [113, 187, '#ffd84a'], [127, 182, '#6fb4ff'],
   [81, 252, '#ffd84a'], [103, 257, '#6fb4ff'], [125, 251, '#ff5d5d'], [144, 238, '#ffd84a'],
@@ -56,7 +56,7 @@ const lights: [number, number, string][] = [
   <path d="M150 232L172 206H440L424 232z" fill="#3a3b41" /><path d="M416 232L440 206Q450 208 450 220V508L420 540z" fill="url(#side)" />
   <rect x="134" y="226" width="290" height="316" rx="18" fill="#3d3e45" /><rect x="134" y="230" width="290" height="312" rx="17" fill="#1b1c20" />
   <rect x="149" y="254" width="260" height="254" rx="4" fill="#000" />
-  <image class="s-day" href={`${base}/images/day.png`} x="159" y="261" width="240" height="240" />
-  <image class="s-eve" href={`${base}/images/tomorrow.png`} x="159" y="261" width="240" height="240" />
+  <image class="s-day" href={`${base}/images/${shot}day.png`} x="159" y="261" width="240" height="240" />
+  <image class="s-eve" href={`${base}/images/${shot}tomorrow.png`} x="159" y="261" width="240" height="240" />
   <g><ellipse cx="545" cy="538" rx="46" ry="7" fill="#15233f" opacity=".25" /><path d="M573 482h12a18 18 0 0 1 0 36h-14" fill="none" stroke="#1f51bd" stroke-width="9" /><path d="M496 466h82v52a20 20 0 0 1-20 20h-42a20 20 0 0 1-20-20z" fill="#2d66dd" /><path d="M556 466h22v52a20 20 0 0 1-20 20h-10q8-6 8-20z" fill="#1f51bd" /><g transform="translate(507 482)"><rect width="40" height="40" rx="10" fill="#15233f" /><rect x="6.5" y="6.5" width="12" height="12" rx="2.5" fill="#6ea0ff" /><rect x="21.5" y="6.5" width="12" height="12" rx="2.5" fill="#6ea0ff" /><rect x="6.5" y="21.5" width="12" height="12" rx="2.5" fill="#6ea0ff" /><rect x="21.5" y="21.5" width="12" height="12" rx="2.5" fill="#ffc933" /></g><ellipse cx="537" cy="466" rx="41" ry="8" fill="#17397f" /></g>
 </svg>
