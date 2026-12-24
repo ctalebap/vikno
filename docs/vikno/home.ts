@@ -89,7 +89,7 @@ const en = {
   steps: {
     h: 'Set it up in three steps',
     list: [['Put Vikno on the clock', 'Upload one file on the clock’s own update page. It replaces the original firmware.'], ['Connect it to Wi-Fi', 'Choose your network on your phone, then search for your city.'], ['Add the Windows app', 'It finds the clock and asks which AI accounts to show. Then you paste in your calendar links.']],
-    note: 'The app needs Windows and Python 3.11 or newer; the guide shows how to add Python. The ESP32 models do not work with Vikno.',
+    note: 'An AI agent such as Claude Code or Codex can do most of this for you; the guide has the text to give it. The app needs Windows and Python 3.11 or newer; the guide shows how to add Python. The ESP32 models do not work with Vikno.',
     cta: 'Open the install guide',
   },
   foot: {
@@ -187,7 +187,7 @@ const uk: typeof en = {
   steps: {
     h: 'Три кроки до запуску',
     list: [['Встановіть Vikno на годинник', 'Завантажте один файл на сторінці оновлення годинника. Він замінить оригінальну прошивку.'], ['Під’єднайте його до Wi-Fi', 'Виберіть мережу на телефоні, а потім знайдіть своє місто.'], ['Додайте застосунок для Windows', 'Він знайде годинник і запитає, які акаунти ШІ показувати. Далі вставте посилання на свої календарі.']],
-    note: 'Для застосунку потрібні Windows і Python 3.11 або новіший; як його встановити, сказано в інструкції. Моделі на ESP32 із Vikno не працюють.',
+    note: 'Більшість цього може зробити ШІ-агент, наприклад Claude Code або Codex; текст для нього є в інструкції. Для застосунку потрібні Windows і Python 3.11 або новіший; як його встановити, сказано в інструкції. Моделі на ESP32 із Vikno не працюють.',
     cta: 'Відкрити інструкцію',
   },
   foot: {

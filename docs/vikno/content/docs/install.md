@@ -12,6 +12,22 @@ SmallTV-ultra has the same hardware, but Vikno has been tested only on the plain
 SmallTV. The ESP32 models do not work with it. [Which clock to buy](/vikno/device/)
 shows how to check yours.
 
+## The simple way: ask an AI agent
+
+If you use an agent that can run commands on your Windows computer, such as Claude
+Code or Codex, give it this:
+
+```text wrap
+Install Vikno for me. Read https://ctalebap.github.io/vikno/install-agent.txt in full, then follow it. Do what you can yourself and ask me only for what needs my hands. Ask for my permission before you replace the clock's firmware.
+```
+
+It does most of the work. You upload the firmware, connect the clock to Wi-Fi
+with your phone, and type in passwords and calendar links yourself. You can
+[read its instructions](/vikno/install-agent.txt) first. An ordinary chat without
+access to your computer can only guide you.
+
+To do everything yourself, follow the steps below.
+
 ## 1. Put the firmware on the clock
 
 Download `vikno-firmware.bin` from the
