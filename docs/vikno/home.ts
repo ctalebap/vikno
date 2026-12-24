@@ -2,19 +2,25 @@
 
 const en = {
   lang: 'en', path: '/', other: { href: '/uk/', label: 'Українською', lang: 'uk' },
-  title: 'Vikno: a quiet desk display for your day',
-  description: 'A quiet desk display for people who work on their own schedule and use AI all day: the day, a good moment for a walk, and AI limits.',
+  title: 'Vikno: a desk display that finds time to step outside',
+  description: 'A quiet desk display for people who decide when to take their own breaks. It checks your calendar, weather and daylight, and can show when your AI limits reset.',
   nav: { app: 'Windows app', install: 'Install', screen: 'Reading the screen', privacy: 'Privacy', label: 'Main' },
   h1: 'See the gaps in your day',
-  lead: 'A small desk clock and a Windows app for people who work on their own schedule and use AI all day. Together they show how full your day is, when to get outside, and how much of your AI limits you have used.',
+  lead: [
+    'Vikno checks your calendar, weather and daylight to show when you have time to step outside. It can also show when your Claude Code and Codex limits reset.',
+    'A Windows app sends updates over Wi-Fi to a compatible GeekMagic SmallTV on your desk.',
+  ],
   who: {
-    h: 'Made for people who run their own day',
-    p: 'Freelancers, remote workers, developers, writers: nobody tells you when to take a break, or when your AI limits reset. Vikno answers three questions at a glance.',
-    list: [['#day', 'How full is my day?', 'Busy and free time from your calendars.'], ['#walk', 'When can I get out?', 'A gap that is long enough for a walk or a break, in good weather.'], ['#ai', 'How much AI have I used?', 'Your Claude, Codex or Antigravity limits, and when they reset.']],
+    h: 'For people who decide their own breaks',
+    p: 'When you work at a desk and plan your own time, nobody tells you to get up and go out. Vikno answers three questions at a glance.',
+    list: [['#walk', 'When can I get out?', 'A gap that is long enough for a walk, in good weather and daylight.'], ['#day', 'How full is my day?', 'Busy and free time from your calendars.'], ['#ai', 'When do my AI limits reset?', 'Optional, for Claude, Codex or Antigravity. Vikno works without any AI account.']],
   },
-  install: 'Install Vikno', read: 'How to read it',
-  need: 'Free, for Windows and the GeekMagic SmallTV (ESP8266).',
-  scene: { day: 'Midday', evening: 'Evening', label: 'Time of day', alt: 'A small desk clock on a windowsill, showing the time, the weather, the day’s calendar and AI usage' },
+  see: 'See it in action', check: 'Check compatibility',
+  need: 'The software is free. You need a Windows PC and the ESP8266 version of the clock.',
+  scene: {
+    day: 'Midday', evening: 'Evening', label: 'Time of day', alt: 'A small desk clock on a windowsill, showing the time, the weather, the day’s calendar and AI usage',
+    says: { day: ['45 minutes for a walk', 'It is dry and light, and nothing busy is in the way.'], evening: ['Today is done, here is tomorrow', 'After your last event, the strip shows the next day.'] },
+  },
   how: {
     h: 'The Windows app works it out, the clock shows it',
     p: 'The app sits quietly by the taskbar clock. Every minute it sends the result to your desk over your own Wi-Fi.',
@@ -28,15 +34,10 @@ const en = {
     without: 'Without the app, the clock shows only the time and the weather.', more: 'More about the Windows app',
   },
   uses: {
-    h: 'A day with Vikno',
-    p: 'What it can look like, from the first coffee to closing the laptop.',
+    h: 'What you do with it',
     list: [
-      ['08:40', 'plan', 'Pick a place for deep work', 'The widest grey stretch of the strip is where the hard task goes.'],
-      ['10:30', 'fast', 'Slow down in time', 'Yellow on the weekly bar means you are using AI faster than the week is passing. Keep the big job for later, or use another account.'],
-      ['12:10', 'walk', 'Get outside', 'It is dry and light, and nothing busy is coming up. Vikno says how long you have.'],
-      ['14:20', 'full', 'Turn a limit into a break', 'The 5-hour limit is almost used up and resets in 40 minutes. Good time for lunch.'],
+      ['14:20', 'full', 'Turn a limit into a lunch break', 'The 5-hour limit is almost used up and resets in 40 minutes. Good time to eat.'],
       ['16:00', 'rain', 'Go before the rain', 'An umbrella and a countdown: leave now, or stay in.'],
-      ['19:00', 'next', 'Finish the day', 'After your last event, from 18:00, the strip shows tomorrow. No need to open the calendar.'],
     ],
   },
   strip: {
@@ -47,11 +48,10 @@ const en = {
     alt: 'An example day. Busy 9 to 10, 11 to 12 and 15 to 16:30. Tentative 13 to 14 and 19 to 20:30. It is 12:10, with 45 minutes for a walk.',
   },
   walk: {
-    h: 'It notices good walking weather',
+    h: 'It finds you time for a walk',
     p: 'Vikno compares the forecast and the daylight with your calendar. When they leave a gap of at least 20 minutes, it shows a walking figure and how long you have, with five minutes left to get back.',
-    p2: 'When there is no time for a walk, it can tell you how long the sun or the dry weather lasts, or when the rain starts or stops.',
+    no: ['When there is no time for a walk', 'It can tell you how long the sun or the dry weather lasts, or when the rain starts or stops.'],
   },
-  calm: { h: 'One screen that stays put', p: 'No pages to flip, no blinking and no alerts. It updates once a minute, and dims at night if you like.' },
   ai: {
     h: 'Your AI limits at a glance',
     p: 'When you work with AI chats all day, running out in the middle of a task hurts. Vikno shows how much of each limit you have used and when it resets, so you can pace yourself.',
@@ -61,7 +61,7 @@ const en = {
     list: [['calm', 'No accounts', 'The screen with the time, weather and calendar only'], ['day', 'Two accounts', 'The screen with two AI accounts'], ['three', 'Three accounts', 'The screen with three AI accounts']],
     more: 'Set up accounts',
   },
-  photo: 'The real clock running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts',
+  photo: { alt: 'The real clock running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts', text: 'The real clock, 45 mm wide. One screen: no pages to flip, no blinking and no alerts.' },
   privacy: {
     h: 'Your calendar stays on your computer',
     p: 'Vikno has no account, no server of its own and no tracking.',
@@ -95,19 +95,25 @@ const en = {
 
 const uk: typeof en = {
   lang: 'uk', path: '/uk/', other: { href: '/', label: 'English', lang: 'en' },
-  title: 'Vikno: спокійний настільний екран для вашого дня',
-  description: 'Спокійний настільний екран для тих, хто сам планує свій час і весь день працює зі ШІ: день, слушна мить для прогулянки та ліміти ШІ.',
+  title: 'Vikno: настільний екран, який знаходить час вийти надвір',
+  description: 'Спокійний настільний екран для тих, хто сам вирішує, коли зробити перерву. Зіставляє календар, погоду й світловий день і може показати, коли оновляться ліміти ШІ.',
   nav: { app: 'Застосунок', install: 'Встановлення', screen: 'Що на екрані', privacy: 'Приватність', label: 'Головне меню' },
   h1: 'Знайдіть вікно у своєму дні',
-  lead: 'Маленький настільний годинник і застосунок для Windows для тих, хто сам планує свій час і весь день працює зі ШІ. Разом вони показують, наскільки заповнений день, коли вийти надвір і скільки лімітів ШІ вже використано.',
+  lead: [
+    'Vikno зіставляє ваш календар, погоду й світловий день і показує, коли є час вийти надвір. А ще може показати, коли оновляться ліміти Claude Code і Codex.',
+    'Застосунок для Windows надсилає дані через Wi-Fi на сумісний годинник GeekMagic SmallTV на вашому столі.',
+  ],
   who: {
-    h: 'Для тих, хто сам керує своїм днем',
-    p: 'Фрилансери, розробники, автори, усі, хто працює віддалено: ніхто не підкаже вам, коли зробити перерву чи коли оновляться ліміти ШІ. Vikno одразу відповідає на три запитання.',
-    list: [['#day', 'Наскільки заповнений мій день?', 'Зайнятий і вільний час із ваших календарів.'], ['#walk', 'Коли можна вийти надвір?', 'Вікно, якого вистачить на прогулянку чи перерву, за гарної погоди.'], ['#ai', 'Скільки лімітів ШІ вже використано?', 'Ліміти Claude, Codex чи Antigravity і час, коли вони оновляться.']],
+    h: 'Для тих, хто сам вирішує, коли перерва',
+    p: 'Коли ви працюєте за столом і самі плануєте свій час, ніхто не нагадає вам встати й вийти надвір. Vikno одразу відповідає на три запитання.',
+    list: [['#walk', 'Коли можна вийти надвір?', 'Вікно, якого вистачить на прогулянку, за гарної погоди й засвітла.'], ['#day', 'Наскільки заповнений мій день?', 'Зайнятий і вільний час із ваших календарів.'], ['#ai', 'Коли оновляться мої ліміти ШІ?', 'За бажанням: Claude, Codex чи Antigravity. Vikno працює і без акаунтів ШІ.']],
   },
-  install: 'Встановити Vikno', read: 'Що на екрані',
-  need: 'Безкоштовно, для Windows і GeekMagic SmallTV (ESP8266).',
-  scene: { day: 'Опівдні', evening: 'Увечері', label: 'Час доби', alt: 'Маленький годинник на підвіконні показує час, погоду, календар на день і використання ШІ' },
+  see: 'Подивитися, як це працює', check: 'Перевірити сумісність',
+  need: 'Програма безкоштовна. Потрібні комп’ютер із Windows і версія годинника на ESP8266.',
+  scene: {
+    day: 'Опівдні', evening: 'Увечері', label: 'Час доби', alt: 'Маленький годинник на підвіконні показує час, погоду, календар на день і використання ШІ',
+    says: { day: ['45 хвилин на прогулянку', 'Сухо, світло, і жодна справа не заважає.'], evening: ['День завершено, ось завтрашній', 'Після останньої події смужка показує наступний день.'] },
+  },
   how: {
     h: 'Застосунок для Windows рахує, годинник показує',
     p: 'Застосунок тихо працює біля годинника на панелі завдань. Щохвилини він надсилає результат на ваш стіл через вашу мережу Wi-Fi.',
@@ -121,15 +127,10 @@ const uk: typeof en = {
     without: 'Без застосунку годинник показує лише час і погоду.', more: 'Докладніше про застосунок',
   },
   uses: {
-    h: 'День із Vikno',
-    p: 'Як це може виглядати: від першої кави до закритого ноутбука.',
+    h: 'Як це допомагає',
     list: [
-      ['08:40', 'plan', 'Знайти місце для складної роботи', 'Найширший сірий проміжок на смужці — саме для найважчого завдання.'],
-      ['10:30', 'fast', 'Вчасно пригальмувати', 'Жовтий колір на тижневій смужці означає, що ШІ витрачається швидше, ніж минає тиждень. Відкладіть велике завдання або візьміть інший акаунт.'],
-      ['12:10', 'walk', 'Вийти надвір', 'Сухо, світло і найближчим часом нічого не заплановано. Vikno підкаже, скільки є часу.'],
-      ['14:20', 'full', 'Перетворити ліміт на перерву', '5-годинний ліміт майже вичерпано, він оновиться за 40 хвилин. Саме час пообідати.'],
+      ['14:20', 'full', 'Перетворити ліміт на обід', '5-годинний ліміт майже вичерпано, він оновиться за 40 хвилин. Саме час поїсти.'],
       ['16:00', 'rain', 'Встигнути до дощу', 'Парасолька і зворотний відлік: виходьте зараз або лишайтеся вдома.'],
-      ['19:00', 'next', 'Завершити день', 'Після останньої події, від 18:00, смужка показує завтрашній день. Календар можна не відкривати.'],
     ],
   },
   strip: {
@@ -140,11 +141,10 @@ const uk: typeof en = {
     alt: 'Приклад дня. Зайнято з 9 до 10, з 11 до 12 та з 15 до 16:30. Під питанням з 13 до 14 і з 19 до 20:30. Зараз 12:10, на прогулянку є 45 хвилин.',
   },
   walk: {
-    h: 'Підкаже, коли варто пройтися',
+    h: 'Знаходить час на прогулянку',
     p: 'Vikno зіставляє прогноз погоди й світловий день із вашим календарем. Якщо є щонайменше 20 вільних хвилин, на екрані з’являється пішохід і тривалість прогулянки, а ще п’ять хвилин лишається на повернення.',
-    p2: 'Коли часу на прогулянку немає, Vikno може показати, скільки ще буде сонячно чи сухо або коли почнеться чи скінчиться дощ.',
+    no: ['Коли часу на прогулянку немає', 'Vikno може показати, скільки ще буде сонячно чи сухо або коли почнеться чи скінчиться дощ.'],
   },
-  calm: { h: 'Один екран, який не відволікає', p: 'Нічого не гортається, не блимає і не сповіщає. Дані оновлюються раз на хвилину, а вночі екран може тьмяніти.' },
   ai: {
     h: 'Ліміти ШІ завжди на видноті',
     p: 'Коли ви весь день працюєте в чатах зі ШІ, прикро вичерпати ліміт посеред завдання. Vikno показує, скільки кожного ліміту вже використано і коли він оновиться, тож ви можете розподілити сили.',
@@ -154,7 +154,7 @@ const uk: typeof en = {
     list: [['calm', 'Без акаунтів', 'Екран лише з часом, погодою і календарем'], ['day', 'Два акаунти', 'Екран із двома акаунтами ШІ'], ['three', 'Три акаунти', 'Екран із трьома акаунтами ШІ']],
     more: 'Налаштувати акаунти',
   },
-  photo: 'Справжній годинник із Vikno: маленький чорний куб, на екрані час, погода, смужка календаря і два акаунти ШІ',
+  photo: { alt: 'Справжній годинник із Vikno: маленький чорний куб, на екрані час, погода, смужка календаря і два акаунти ШІ', text: 'Справжній годинник, 45 мм завширшки. Один екран: нічого не гортається, не блимає і не сповіщає.' },
   privacy: {
     h: 'Ваш календар лишається на комп’ютері',
     p: 'Vikno не має ні облікових записів, ні власного сервера, ні стеження.',
