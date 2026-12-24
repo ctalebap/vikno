@@ -1,4 +1,5 @@
 #include "Net.h"
+#include "features/dash/DashText.h"
 #include "Platform.h"
 #include "BuildInfo.h"
 #include <DNSServer.h>
@@ -79,23 +80,23 @@ static void netHookEvents() {
 // PSTR: on the ESP8266 a plain literal would sit in RAM, which is heap there.
 static const char* reasonText(uint16_t r) {
   switch (r) {
-    case 2:                             return PSTR("auth timed out");
-    case 15: case 202: case 204:        return PSTR("wrong password?");
-    case 201:                           return PSTR("network not found");
-    case 210: case 211:                 return PSTR("security mode?");
-    case 203:                           return PSTR("router refused");
-    case 200:                           return PSTR("signal lost");
-    default:                            return PSTR("join failed");
+    case 2:                             return TR_P("auth timed out", "немає відповіді");
+    case 15: case 202: case 204:        return TR_P("wrong password?", "хибний пароль?");
+    case 201:                           return TR_P("network not found", "мережу не знайдено");
+    case 210: case 211:                 return TR_P("security mode?", "тип захисту?");
+    case 203:                           return TR_P("router refused", "роутер відмовив");
+    case 200:                           return TR_P("signal lost", "сигнал втрачено");
+    default:                            return TR_P("join failed", "не вдалося з'єднатися");
   }
 }
 
 // Call once an attempt has timed out, before WiFi.disconnect().
 static void recordFailure(const String& ssid) {
-  char why[24];
-  if (g_assoc)            strcpy_P(why, PSTR("no IP (DHCP)"));
+  char why[48];
+  if (g_assoc)            strcpy_P(why, TR_P("no IP (DHCP)", "немає IP (DHCP)"));
   else if (g_lastReason)  strcpy_P(why, reasonText(g_lastReason));
-  else                    strcpy_P(why, PSTR("timed out"));
-  char buf[64];
+  else                    strcpy_P(why, TR_P("timed out", "час вийшов"));
+  char buf[96];
   if (g_lastReason && !g_assoc)
     snprintf_P(buf, sizeof(buf), PSTR("%s: %s (%u)"), ssid.c_str(), why, (unsigned)g_lastReason);
   else
@@ -109,10 +110,10 @@ static void recordFailure(const String& ssid) {
 // Called by netLoop once the link is back after an outage.
 static void noteRecovered() {
   uint16_t r = g_dropReason;
-  char why[24];
+  char why[48];
   strcpy_P(why, r ? reasonText(r) : PSTR("reason unknown"));
   g_dropCount++;
-  char buf[80];
+  char buf[112];
   snprintf_P(buf, sizeof(buf), PSTR("%u since boot; last %lu s, %u tries, %s (%u)"),
              (unsigned)g_dropCount, (unsigned long)((millis() - g_outageStart) / 1000),
              (unsigned)g_outageTries, why, (unsigned)r);

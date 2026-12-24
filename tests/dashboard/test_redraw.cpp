@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include "Settings.h"
 #include "features/dash/DashMode.h"
+#include "features/dash/DashText.h"
 #include "features/codex/CodexClient.h"
 #include "features/clockface/WeatherClient.h"
 #include "UsageClient.h"
@@ -162,10 +163,42 @@ static void weeklyOnly() {
   }
 }
 
+static void ukrainian() {
+  char out[24];
+  tm now = {};
+  now.tm_wday = 3; now.tm_mday = 23; now.tm_mon = 11;
+  dashSetLanguage("uk");
+  dashDate(now, out, sizeof out);
+  check(!strcmp(out, "Ср 23 гру") && dashLength(out) == 9, "Ukrainian date", 0);
+  dashUnits("2d23h", out, sizeof out);
+  check(!strcmp(out, "2д23г"), "Ukrainian units", 0);
+  dashUnits("5h09m", out, sizeof out);
+  check(!strcmp(out, "5г09х"), "Ukrainian units", 0);
+  // Every letter has a shape of its own, and other scripts show as '?'.
+  static const char* const letters[] = {
+    "А","Б","В","Г","Ґ","Д","Е","Є","Ж","З","И","І","Ї","Й","К","Л","М","Н","О","П","Р","С","Т","У","Ф","Х","Ц","Ч","Ш","Щ","Ь","Ю","Я",
+    "а","б","в","г","ґ","д","е","є","ж","з","и","і","ї","й","к","л","м","н","о","п","р","с","т","у","ф","х","ц","ч","ш","щ","ь","ю","я"};
+  std::vector<std::vector<uint16_t> > shapes;
+  auto shape = [](const char* text) {
+    display.fillScreen(0);
+    dashDraw(display, 0, 0, 1, 1, 1, 0, text);
+    return std::vector<uint16_t>(display.pixel, display.pixel + 240 * 8);
+  };
+  const std::vector<uint16_t> unknown = shape("?");
+  for (const char* letter : letters) {
+    std::vector<uint16_t> s = shape(letter);
+    check(s != unknown && std::find(shapes.begin(), shapes.end(), s) == shapes.end(), letter, 0);
+    shapes.push_back(s);
+  }
+  check(shape("\u05D0") == unknown && shape("\xD0") == unknown, "unknown and cut characters", 0);
+}
+
 int main() {
   weeklyOnly();
   check(meterFreshMs("", 10) == 140000 && meterFreshMs("http://a/", 10) == 40000,
         "the poll interval counts only with a helper address", 0);
+  for (int accounts = 0; accounts <= 3; ++accounts) day(accounts);
+  ukrainian();
   for (int accounts = 0; accounts <= 3; ++accounts) day(accounts);
   check(!display.outside, "pixels outside the screen", display.outside);
   printf("redraw: %d updates, %d failed\n", updates, failed);

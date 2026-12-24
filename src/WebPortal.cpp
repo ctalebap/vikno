@@ -1003,7 +1003,8 @@ static void handleOtherPush() {
 static void handlePlanPush() {
   if (!guardRequest()) return;
   bool ok = server.hasArg("plain") && dashboardPlanApply(server.arg("plain"));
-  server.send(ok ? 200 : 400, "text/plain", ok ? "OK" : "Invalid plan");
+  // The tray app speaks the language of the clock, even when a password hides the settings.
+  server.send(ok ? 200 : 400, "text/plain", ok ? "OK " + S->clock.lang : String(F("Invalid plan")));
 }
 #endif
 

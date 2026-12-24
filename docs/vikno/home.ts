@@ -1,6 +1,12 @@
 // The words of the home page. Both languages have the same keys.
 
 const en = {
+  // The Windows app's menu (tools/language.py) and the screen's units.
+  menu: {
+    accounts: ['Claude: 5h 42% used (resets in 2h 15m) | 7d 61% used (resets in 3d 14h)', 'Codex: 5h 71% used (resets in 2h 40m) | 7d 34% used (resets in 2d 23h)'],
+    bars: 'Tray bars', calendars: 'Calendars: 2 · Forecast ready', edit: 'Edit calendars', refresh: 'Refresh all', settings: 'Open clock settings', start: 'Start with Windows', quit: 'Quit',
+  },
+  units: ['5h', '2h15m', '7d', '3d14h', '2h', '35m'],
   lang: 'en', path: '/', other: { href: '/uk/', label: 'Українською', lang: 'uk' },
   title: 'Vikno: a desk display that finds time to step outside',
   description: 'A quiet desk display for people who decide when to take their own breaks. It checks your calendar, weather and daylight, and can show when your AI limits reset.',
@@ -94,6 +100,11 @@ const en = {
 };
 
 const uk: typeof en = {
+  menu: {
+    accounts: ['Claude: 5 год: 42% (оновлення через 2 год 15 хв) | 7 дн: 61% (оновлення через 3 д 14 год)', 'Codex: 5 год: 71% (оновлення через 2 год 40 хв) | 7 дн: 34% (оновлення через 2 д 23 год)'],
+    bars: 'Смужки на значку', calendars: 'Календарі: 2 · Прогноз готовий', edit: 'Редагувати календарі', refresh: 'Оновити все', settings: 'Відкрити налаштування годинника', start: 'Запускати разом із Windows', quit: 'Вийти',
+  },
+  units: ['5г', '2г15х', '7д', '3д14г', '2г', '35х'],
   lang: 'uk', path: '/uk/', other: { href: '/', label: 'English', lang: 'en' },
   title: 'Vikno: настільний екран, який знаходить час вийти надвір',
   description: 'Спокійний настільний екран для тих, хто сам вирішує, коли зробити перерву. Зіставляє календар, погоду й світловий день і може показати, коли оновляться ліміти ШІ.',

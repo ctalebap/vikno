@@ -4,6 +4,7 @@
 #include <Arduino_GFX_Library.h>
 #include <math.h>
 #include "Gfx.h"
+#include "DashText.h"
 #include "Clock.h"
 #include "Net.h"
 #include "WeatherClient.h"
@@ -69,24 +70,22 @@ static int top = 0;
 
 static void text(Arduino_GFX& g, int x, int y, int size, uint16_t color,
                  const char* value, int width, int heightScale = 0) {
-  g.setTextSize(size, heightScale ? heightScale : size);
-  g.setTextColor(color, C_BLACK);
-  g.setCursor(x, y);
-  int length = 0;
-  for (; length < width && value[length]; ++length) g.write(value[length]);
-  for (; length < width; ++length) g.write(' ');
+  dashDraw(g, x, y, size, heightScale ? heightScale : size, color, C_BLACK, value, width);
 }
 
 static void formatReset(int minutes, char* out, size_t size) {
+  char english[12];
   if (minutes >= 1440) {
-    snprintf(out, size, "%dd%dh", minutes / 1440, (minutes % 1440) / 60);
+    snprintf(english, sizeof(english), "%dd%dh", minutes / 1440, (minutes % 1440) / 60);
   } else if (minutes >= 60) {
-    snprintf(out, size, "%dh%02dm", minutes / 60, minutes % 60);
+    snprintf(english, sizeof(english), "%dh%02dm", minutes / 60, minutes % 60);
   } else if (minutes > 0) {
-    snprintf(out, size, "%dm", minutes);
+    snprintf(english, sizeof(english), "%dm", minutes);
   } else {
-    strlcpy(out, "now", size);
+    strlcpy(out, TR("now", "зараз"), size);
+    return;
   }
+  dashUnits(english, out, size);
 }
 
 static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
@@ -98,7 +97,7 @@ static void drawRow(Arduino_GFX& g, int y, const char* window, bool available,
   const int barHeight = 7 * scale;   // the visible part of the characters
   text(g, 2, y, 2, brand, window, 2, scale);
   char percent[8] = "  --";
-  char countdown[12];
+  char countdown[16];
   strlcpy(countdown, unavailable, sizeof(countdown));
   int filled = 0;
   int pace = 0;
@@ -132,10 +131,11 @@ static void drawMeter(Arduino_GFX& g, int y, uint16_t color,
                       bool fresh, bool error, bool hasSession, float session,
                       int sessionReset, float weekly, int weeklyReset,
                       const MeterLayout& layout, bool weeklyOnly = false) {
-  const char* unavailable = fresh ? "--" : error ? "error" : "wait";
+  char unavailable[12];
+  strlcpy(unavailable, fresh ? "--" : error ? TR("error", "збій") : TR("wait", "чекаю"), sizeof(unavailable));
   if (weeklyOnly) y -= layout.week / 2;   // one row, in the middle of the account's space
-  else drawRow(g, y, "5h", fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable, layout.scale);
-  drawRow(g, y + layout.week, "7d", fresh, weekly, weeklyReset, WEEK_MINUTES, color,
+  else drawRow(g, y, TR("5h", "5г"), fresh && hasSession, session, sessionReset, 5 * 60, color, unavailable, layout.scale);
+  drawRow(g, y + layout.week, TR("7d", "7д"), fresh, weekly, weeklyReset, WEEK_MINUTES, color,
           unavailable, layout.scale);
 }
 
@@ -230,7 +230,7 @@ static void drawPlan(Arduino_GFX& g, const Settings& s, int minute) {
     g.fillRect(2, top + 65, PLAN_SLOTS, 34, C_BLACK);
   }
   if (isNew) {
-    text(g, 2, top + 65, 2, MUTED, "SET UP AT", 9, 1);
+    text(g, 2, top + 65, 2, MUTED, TR("SET UP AT", "ВІДКРИЙТЕ"), 9, 1);
     text(g, 2, top + 77, 2, C_WHITE, netIP().c_str(), 15);
   } else if (noPlan) {
     text(g, 2, top + 81, 2, MUTED, s.weather.city.c_str(), 10);
@@ -241,7 +241,7 @@ static void drawPlan(Arduino_GFX& g, const Settings& s, int minute) {
     // Tomorrow's strip is shorter to leave room for its label.
     int barY = top + (tomorrow ? 75 : 66);
     int barHeight = top + 88 - barY;
-    if (tomorrow) text(g, 2, top + 65, 2, AMBER, "TOMORROW", 8, 1);
+    if (tomorrow) text(g, 2, top + 65, 2, AMBER, TR("TOMORROW", "ЗАВТРА"), 8, 1);
     int now = !tomorrow && minute >= firstMinute && minute < firstMinute + width * 6
         ? min(width - 2, (minute - firstMinute) / 6) : -2;
     for (int i = 0; i < width; ++i) {
@@ -283,9 +283,10 @@ static void drawPlan(Arduino_GFX& g, const Settings& s, int minute) {
   if (icon == '-') return;
   uint16_t color = icon == 'w' ? 0x8F35 : icon == 's' ? AMBER : 0x74FF;
   if (newIcon) drawOutdoorIcon(g, icon, centerY, color);
-  char countdown[4];
-  snprintf(countdown, sizeof(countdown), "%*.*s", 3,
+  char english[4], countdown[8];
+  snprintf(english, sizeof(english), "%*.*s", 3,
            (int)strlen(data + planSlots + 1) - tomorrow, data + planSlots + 1);
+  dashUnits(english, countdown, sizeof(countdown));
   text(g, 204, centerY - 10, 2, color, countdown, 3, 3);
 }
 
@@ -305,12 +306,13 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
 
   char time[8] = "--:--";
   char date[24] = "";
-  const char* suffix = "";
+  char suffix[8] = "";
   if (haveTime) {
     int hour = weather.format24h ? now.tm_hour : (now.tm_hour + 11) % 12 + 1;
     snprintf(time, sizeof(time), "%02u:%02u", (unsigned)hour, (unsigned)now.tm_min);
-    strftime(date, sizeof(date), "%a %d %b", &now);
-    if (!weather.format24h) suffix = now.tm_hour < 12 ? "AM" : "PM";
+    dashDate(now, date, sizeof(date));
+    if (!weather.format24h)
+      strlcpy(suffix, now.tm_hour < 12 ? TR("AM", "дп") : TR("PM", "пп"), sizeof(suffix));
   }
 
   // Without the blank last row of the characters, which would cover AM/PM.
@@ -326,7 +328,7 @@ static void drawHeader(Arduino_GFX& g, const Settings& s, const tm& now, bool ha
   if (showWeather && weather.showHumidity && wx.humidity >= 0 && wx.humidity <= 100)
     snprintf(humidity, sizeof(humidity), "%d%%", wx.humidity);
   text(g, 132, top + 2, 2, MUTED, humidity, 4);
-  text(g, 180, top + 2, 2, MUTED, showNext ? (wx.isDay ? "NIGHT" : "DAY") : "", 5);
+  text(g, 180, top + 2, 2, MUTED, !showNext ? "" : wx.isDay ? TR("NIGHT", "НІЧ") : TR("DAY", "ДЕНЬ"), 5);
   drawTemperature(g, 132, showWeather, wx.tempNow);
   drawTemperature(g, 192, showNext, wx.nextTemp);
   if (redrawIcon) {

@@ -22,6 +22,7 @@ import antigravitymeter
 import claudemeter
 import codexmeter
 from dayplanner import Planner, open_feeds
+from language import tr
 
 
 log = logging.getLogger(__name__)
@@ -102,9 +103,9 @@ def find_clocks(seconds=6):
 def reset_text(minutes):
     days, minutes = divmod(minutes, 1440)
     hours, minutes = divmod(minutes, 60)
-    parts = [f"{value}{unit}" for value, unit in
-             ((days, "d"), (hours, "h"), (minutes, "m")) if value]
-    return " ".join(parts) or "now"
+    parts = [tr(text, n=value) for value, text in
+             ((days, "{n}d"), (hours, "{n}h"), (minutes, "{n}m")) if value]
+    return " ".join(parts) or tr("now")
 
 
 class Meter:
@@ -156,17 +157,17 @@ class Meter:
     def summary(self, *, detail):
         payload, sampled_at, status = self.snapshot
         if payload is None:
-            return f"{self.name}: {status}"
+            return f"{self.name}: {tr(status)}"
         age = int((time.monotonic() - sampled_at) / 60)
         windows = []
         for label, usage, reset, _ in WINDOWS:
             if payload[usage] >= 0:
-                entry = f"{label} {payload[usage]}% used"
+                entry = tr("{window} {used}% used", window=tr(label), used=payload[usage])
                 if detail:
-                    entry += f" (resets in {reset_text(max(0, payload[reset] - age))})"
+                    entry += tr(" (resets in {time})", time=reset_text(max(0, payload[reset] - age)))
                 windows.append(entry)
         line = f"{self.name}: " + " | ".join(windows)
-        return f"{line} [{status}]" if status and detail else line
+        return f"{line} [{tr(status)}]" if status and detail else line
 
     def icon_amounts(self, mode):
         payload, sampled_at, _ = self.snapshot
@@ -288,22 +289,22 @@ def main():
             save_bar_mode(value)
             update_menu()
 
-        return MenuItem(label, select, checked=lambda _: bar_mode == value, radio=True)
+        return MenuItem(lambda _: tr(label), select, checked=lambda _: bar_mode == value, radio=True)
 
     menu = Menu(
         *(menu_summary(meter) for meter in meters),
         Menu.SEPARATOR,
-        MenuItem("Tray bars", Menu(*(bar_mode_item(value, label) for value, label in BAR_MODES)),
+        MenuItem(lambda _: tr("Tray bars"), Menu(*(bar_mode_item(value, label) for value, label in BAR_MODES)),
                  visible=bool(meters)),
         MenuItem(lambda _: planner.summary, None, enabled=False),
-        MenuItem("Edit calendars", lambda: open_feeds()),
-        MenuItem("Refresh all", refresh_all, default=True),
-        MenuItem("Open clock settings", lambda: webbrowser.open(base)),
-        MenuItem("Start with Windows", toggle_autostart, checked=lambda _: bool(autostart),
+        MenuItem(lambda _: tr("Edit calendars"), lambda: open_feeds()),
+        MenuItem(lambda _: tr("Refresh all"), refresh_all, default=True),
+        MenuItem(lambda _: tr("Open clock settings"), lambda: webbrowser.open(base)),
+        MenuItem(lambda _: tr("Start with Windows"), toggle_autostart, checked=lambda _: bool(autostart),
                  enabled=lambda _: autostart is not None, visible=INSTALLED),
-        MenuItem("Quit", quit_tray),
+        MenuItem(lambda _: tr("Quit"), quit_tray),
     )
-    icon = Icon("smalltv-meters", make_icon([(meter.color, None) for meter in meters]), "SmallTV", menu)
+    icon = Icon("smalltv-meters", make_icon([(meter.color, None) for meter in meters]), "Vikno", menu)
     icon_values = None
 
     def update_menu():

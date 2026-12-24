@@ -100,6 +100,11 @@ static void testUnusableNames() {
   CHECK(!s.apPass.length(), "an empty password opens the hotspot");
   apply(s, R"({"weather":{"city":"S\u00e3o Paulo de X"}})");
   CHECK(s.weather.city == "So Paulo d", "the city keeps only what the font has (got %s)", s.weather.city.c_str());
+  apply(s, u8R"({"weather":{"city":"Кам'янець-Подільський"},"clock":{"lang":"uk"}})");
+  CHECK(s.weather.city == u8"Кам'янець-", "ten Ukrainian letters (got %s)", s.weather.city.c_str());
+  CHECK(s.clock.lang == "uk", "Ukrainian");
+  apply(s, R"({"clock":{"lang":"de"}})");
+  CHECK(s.clock.lang == "uk", "a language that the screen lacks keeps the old one");
 }
 
 int main() {

@@ -15,6 +15,7 @@ from icalendar import Calendar
 import recurring_ical_events
 
 from helpers import run_program
+from language import tr, use
 
 
 FEEDS = Path.home() / ".smalltv-calendars.txt"
@@ -36,8 +37,8 @@ LATE_HOUR = 21     # Switch time on a day without timed events.
 
 def open_feeds():
     if not FEEDS.exists():
-        FEEDS.write_text("# One private HTTPS or webcal iCalendar link per line.\n"
-                         "# Optional: put your attendee address before the link, separated by a space.\n",
+        FEEDS.write_text(tr("# One private HTTPS or webcal iCalendar link per line.") + "\n" +
+                         tr("# Optional: put your attendee address before the link, separated by a space.") + "\n",
                          encoding="utf-8")
     os.startfile(str(FEEDS))
 
@@ -277,6 +278,15 @@ def retry_delay(failures):
     return min(60, 2 ** min(failures - 1, 6)) if failures else 60
 
 
+def last_settings(base):
+    """What this clock said the last time, if anything."""
+    try:
+        saved = json.loads(CLOCK_COPY.read_text(encoding="utf-8"))
+        return saved if saved.get("base") == base else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def clock_settings(client, base):
     """The location, time zone and features of the clock.
 
@@ -285,17 +295,14 @@ def clock_settings(client, base):
     """
     response = client.get(base + "/api/config")
     if response.status_code == 401:
-        try:
-            saved = json.loads(CLOCK_COPY.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            saved = {}
-        if saved.get("base") != base:
+        saved = last_settings(base)
+        if not saved:
             raise PermissionError("The clock has a password")
         return saved
     response.raise_for_status()
     config = response.json()
     clock = config["clock"]
-    settings = {"base": base, "clock": {key: clock.get(key) for key in ("tz", "lat", "lon")},
+    settings = {"base": base, "clock": {key: clock.get(key) for key in ("tz", "lat", "lon", "lang")},
                 "features": config.get("features", {})}
     text = json.dumps(settings)
     try:
@@ -310,7 +317,7 @@ class Planner:
     def __init__(self, base):
         self.base = base
         self.refresh = threading.Event()
-        self.summary = "Day planner starting"
+        self.notes = [("Day planner starting", {})]
         self.events = []
         self.feeds = {}
         self.stale = False
@@ -321,6 +328,10 @@ class Planner:
         self.next_calendar = self.next_weather = 0
         self.sources = None
         self.location = None
+
+    @property
+    def summary(self):
+        return " · ".join(tr(text, **values) for text, values in self.notes)
 
     def load_calendars(self, client, feeds, now, tick):
         """Merge every feed, reusing a recent copy of any that fails."""
@@ -363,19 +374,19 @@ class Planner:
             if feeds:
                 tomorrow = can_show_tomorrow and show_tomorrow(self.events, now)
                 strip, free = timeline(self.events, now, wide, tomorrow)
-            calendar_status = f"Calendars: {len(feeds)}" if feeds else "No calendars"
+            notes = [("Calendars: {n}", {"n": len(feeds)}) if feeds else ("No calendars", {})]
             if self.skipped:
                 # It could be a meeting, so it must not imply that a walk fits.
                 free = 0
-                calendar_status += f", {self.skipped} event{'s' * (self.skipped > 1)} not readable"
+                notes.append(("events not readable: {n}", {"n": self.skipped}))
             if self.stale:
                 # An outdated schedule must never imply that a walk fits.
                 free = 0
-                calendar_status = "Calendars: last good copy"
+                notes = [("Calendars: last good copy", {})]
         except Exception:
             # A partial schedule must never imply that a walk fits.
             free = 0
-            calendar_status = "Check calendar links"
+            notes = [("Check calendar links", {})]
         try:
             location = (clock["lat"], clock["lon"])
             if location != self.location or tick >= self.next_weather:
@@ -394,11 +405,12 @@ class Planner:
             icon = opportunity(self.rows, self.days, now, free)
         except Exception:
             icon = "-"
-        self.summary = calendar_status + (" · Forecast unavailable" if icon == "-" else " · Forecast ready")
+        self.notes = [*notes, ("Forecast unavailable" if icon == "-" else "Forecast ready", {})]
         return strip + icon + ("t" if tomorrow else "")
 
     def run(self, stop, update):
         failures = 0
+        use(last_settings(self.base).get("clock", {}).get("lang"))
         with httpx.Client(timeout=12, trust_env=False) as client:
             while not stop.is_set():
                 try:
@@ -406,14 +418,16 @@ class Planner:
                     features = config["features"]
                     plan = self.sample(client, config["clock"], features.get("widePlan", False),
                                        features.get("tomorrowPlan", False))
-                    client.post(self.base + "/api/plan", content=plan,
-                                headers={"Content-Type": "text/plain"}).raise_for_status()
+                    answer = client.post(self.base + "/api/plan", content=plan,
+                                         headers={"Content-Type": "text/plain"}).raise_for_status()
+                    # "OK uk": the clock's language, which a password does not hide.
+                    use(answer.text.removeprefix("OK").strip())
                     failures = 0
                 except Exception as exc:
                     failures += 1
                     logging.warning("Day planner unavailable (%s)", type(exc).__name__)
-                    self.summary = ("Remove the clock's password once, so this app can read its location"
-                                    if isinstance(exc, PermissionError) else "Check clock settings or firmware")
+                    self.notes = [("Remove the clock's password once, so this app can read its location"
+                                   if isinstance(exc, PermissionError) else "Check clock settings or firmware", {})]
                 if stop.is_set():
                     return
                 update()

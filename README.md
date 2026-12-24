@@ -15,6 +15,8 @@ cube, and a Windows app that sends it your calendar, walk times and AI usage.
   time. In the evening it shows tomorrow.
 - **Time for a walk.** It says when the weather, daylight and your calendar leave
   a gap, and how long it is.
+- **English or Ukrainian.** One setting for the screen, the settings page and the
+  Windows app.
 - **AI usage, if you want it.** Up to three accounts, such as Claude and Codex,
   with their limits and resets, or none at all.
 - **A Windows app that does the work.** It sits by the taskbar clock, merges your

@@ -3,6 +3,7 @@
 #include "SunTimes.h"
 #include "BacklightPlan.h"
 #include "MessageWrap.h"
+#include "features/dash/DashText.h"
 #include <Arduino_GFX_Library.h>
 #include <SPI.h>
 #if !defined(SMALLTV_FAMILY_ESP32)
@@ -182,6 +183,9 @@ void gfxSetRotation(uint8_t r) {
 }
 
 void gfxApplyColors(const Settings& s) {
+#if DASHBOARD_ONLY
+  dashSetLanguage(s.clock.lang.c_str());
+#endif
   g_rGain = s.display.rGain;
   g_gGain = s.display.gGain;
   g_bGain = s.display.bGain;
@@ -194,16 +198,26 @@ void gfxApplyColors(const Settings& s) {
 }
 
 // ---- text helpers (built-in 6x8 font, integer scaled) ---------------------
-int gfxTextW(const char* s, uint8_t size) { return (int)strlen(s) * GFX_FONT_W * size; }
+int gfxTextW(const char* s, uint8_t size) {
+#if DASHBOARD_ONLY
+  return (int)dashLength(s) * GFX_FONT_W * size;
+#else
+  return (int)strlen(s) * GFX_FONT_W * size;
+#endif
+}
 
 void gfxDrawCentered(const char* s, int y, uint8_t size, uint16_t color) {
   if (!gfx) return;
   int x = (TFT_WIDTH - gfxTextW(s, size)) / 2;
   if (x < 0) x = 0;
+#if DASHBOARD_ONLY
+  dashDraw(*gfx, x, y, size, size, color, color, s);
+#else
   gfx->setTextSize(size);
   gfx->setTextColor(color);
   gfx->setCursor(x, y);
   gfx->print(s);
+#endif
 }
 
 // Largest size (<= maxSize) whose rendered width fits within maxW.
@@ -231,6 +245,8 @@ static void gfxDrawWrapped(const char* msg) {
 void gfxBoot(const char* line1, const char* line2) {
   if (!gfx) return;
   gfx->fillScreen(C_BLACK);
+  // Translated here, so that main.cpp stays as upstream has it.
+  if (!strcmp(line1, "Crashed")) line1 = TR("Crashed", "Збій");
   gfxDrawCentered(line1, 95, 3, C_WHITE);
   gfxDrawWrapped(line2);
 }
@@ -238,17 +254,17 @@ void gfxBoot(const char* line1, const char* line2) {
 void gfxApInfo(const char* ssid, const char* pass, const char* ip, const char* why) {
   if (!gfx) return;
   gfx->fillScreen(C_BLACK);
-  gfxDrawCentered("SETUP MODE", 18, 3, C_YELLOW);
+  gfxDrawCentered(TR("SETUP MODE", "НАЛАШТУВАННЯ"), 18, 3, C_YELLOW);
   if (why && why[0]) gfxDrawCentered(why, 44, gfxFitSize(why, 232, 2), C_RED);
-  gfxDrawCentered("Join WiFi:", 64, 2, C_GRAY);
+  gfxDrawCentered(TR("Join WiFi:", "Мережа Wi-Fi:"), 64, 2, C_GRAY);
   gfxDrawCentered(ssid, 88, gfxFitSize(ssid, 232, 3), C_WHITE);
   if (pass && pass[0]) {
-    gfxDrawCentered("Password:", 124, 2, C_GRAY);
+    gfxDrawCentered(TR("Password:", "Пароль:"), 124, 2, C_GRAY);
     gfxDrawCentered(pass, 146, gfxFitSize(pass, 232, 2), C_WHITE);
   } else {
-    gfxDrawCentered("(open network)", 124, 2, C_GRAY);
+    gfxDrawCentered(TR("(open network)", "(без пароля)"), 124, 2, C_GRAY);
   }
-  gfxDrawCentered("Then open:", 182, 2, C_GRAY);
+  gfxDrawCentered(TR("Then open:", "Потім відкрийте:"), 182, 2, C_GRAY);
   String url = String("http://") + ip;
   gfxDrawCentered(url.c_str(), 206, gfxFitSize(url.c_str(), 232, 2), C_GREEN);
 }
@@ -256,10 +272,10 @@ void gfxApInfo(const char* ssid, const char* pass, const char* ip, const char* w
 void gfxStaInfo(const char* ssid, const char* ip, const char* host) {
   if (!gfx) return;
   gfx->fillScreen(C_BLACK);
-  gfxDrawCentered("CONNECTED", 18, 3, C_GREEN);
-  gfxDrawCentered("Network:", 62, 2, C_GRAY);
+  gfxDrawCentered(TR("CONNECTED", "З'ЄДНАНО"), 18, 3, C_GREEN);
+  gfxDrawCentered(TR("Network:", "Мережа:"), 62, 2, C_GRAY);
   gfxDrawCentered(ssid && ssid[0] ? ssid : "-", 84, gfxFitSize(ssid, 232, 3), C_WHITE);
-  gfxDrawCentered("Open in browser:", 126, 2, C_GRAY);
+  gfxDrawCentered(TR("Open in browser:", "Адреса сторінки:"), 126, 2, C_GRAY);
   // IP shown big (always fits at size 2); mDNS name below as a friendlier option.
   gfxDrawCentered(ip && ip[0] ? ip : "-", 150, gfxFitSize(ip, 232, 3), C_GREEN);
   if (host && host[0]) {
@@ -280,11 +296,11 @@ void gfxMessage(const char* title, const char* msg, uint16_t titleColor) {
 void gfxCrash(const char* epc, const char* addr, const char* ip) {
   if (!gfx) return;
   gfx->fillScreen(C_BLACK);
-  gfxDrawCentered("CRASH", 12, 4, C_RED);
+  gfxDrawCentered(TR("CRASH", "ЗБІЙ"), 12, 4, C_RED);
   gfxDrawCentered("epc", 60, 2, C_GRAY);
   gfxDrawCentered(epc && epc[0] ? epc : "-", 80, 3, C_WHITE);
   gfxDrawCentered("addr", 124, 2, C_GRAY);
   gfxDrawCentered(addr && addr[0] ? addr : "-", 146, 2, C_WHITE);
-  gfxDrawCentered("OTA flash to fix:", 182, 2, C_GRAY);
+  gfxDrawCentered(TR("OTA flash to fix:", "Оновіть прошивку:"), 182, 2, C_GRAY);
   gfxDrawCentered(ip && ip[0] ? ip : "-", 204, 2, C_GREEN);
 }
