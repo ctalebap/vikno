@@ -1,6 +1,6 @@
 <h1 align="center">Vikno</h1>
 
-<p align="center">A quiet desk display for people who manage their own time.</p>
+<p align="center">A quiet desk display for people who work on their own schedule and use AI all day.</p>
 
 <p align="center">
   <img src="docs/vikno/public/images/clock.webp" alt="A SmallTV running Vikno: a small black cube with the time, weather, calendar strip and two AI accounts" width="420">

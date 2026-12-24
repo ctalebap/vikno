@@ -12,7 +12,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Vikno',
-      description: 'A quiet desk display for people who manage their own time: the day, the weather, AI usage and a good moment for a walk.',
+      description: 'A quiet desk display for people who work on their own schedule and use AI all day: the day, a good moment for a walk, and AI limits.',
       // The home pages are in vikno/pages; everything else is in content/docs.
       defaultLocale: 'root',
       locales: { root: { label: 'English', lang: 'en' }, uk: { label: 'Українська', lang: 'uk' } },
