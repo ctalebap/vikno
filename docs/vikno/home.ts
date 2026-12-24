@@ -69,6 +69,17 @@ const en = {
     b: ['Goes to the clock', ['Busy and free times', 'A hint about going outside', 'AI usage in percent', 'Reset times']],
     note: 'Your location goes to Open-Meteo for the weather.', more: 'Everything that is sent, and where',
   },
+  device: {
+    h: 'The clock you need',
+    p: 'Vikno runs on the GeekMagic SmallTV with an ESP8266 chip. Look-alikes with an ESP32 do not work.',
+    spec: [['Chip', 'ESP8266'], ['Memory', '4 MB flash'], ['Screen', '1.54″, 240 × 240, ST7789'], ['Wi-Fi', '2.4 GHz'], ['Size', '45 × 35 × 40 mm, USB-C']],
+    buy: 'SmallTV Ultra on GeekMagic’s site', more: 'How to check a model',
+    notes: [
+      ['I earn nothing from this link', 'It is not an affiliate link, and Vikno is not connected with GeekMagic.'],
+      ['The hardware may change', 'The same name and pictures can hide another chip, and Vikno would not work on it. Compare the list before you buy.'],
+      ['What was tested', 'Vikno was tested on the older plain SmallTV. The Ultra is listed with the same hardware, but Vikno has not been tried on it yet.'],
+    ],
+  },
   steps: {
     h: 'Set it up in three steps',
     list: [['Put Vikno on the clock', 'Upload one file on the clock’s own update page. It replaces the original firmware.'], ['Connect it to Wi-Fi', 'Choose your network on your phone, then search for your city.'], ['Add the Windows app', 'It finds the clock and asks which AI accounts to show. Then you paste in your calendar links.']],
@@ -150,6 +161,17 @@ const uk: typeof en = {
     a: ['Лишається на комп’ютері', ['Назви подій', 'Учасники', 'Приватні посилання на календарі']],
     b: ['Передається на годинник', ['Зайнятий і вільний час', 'Підказка, чи варто вийти надвір', 'Використання ШІ у відсотках', 'Час оновлення лімітів']],
     note: 'Ваше розташування передається сервісу Open-Meteo, щоб отримати погоду.', more: 'Що саме і куди передається',
+  },
+  device: {
+    h: 'Який годинник потрібен',
+    p: 'Vikno працює на GeekMagic SmallTV із чипом ESP8266. Схожі моделі на ESP32 не підійдуть.',
+    spec: [['Чип', 'ESP8266'], ['Пам’ять', '4 МБ флешпам’яті'], ['Екран', '1,54″, 240 × 240, ST7789'], ['Wi-Fi', '2,4 ГГц'], ['Розмір', '45 × 35 × 40 мм, USB-C']],
+    buy: 'SmallTV Ultra на сайті GeekMagic', more: 'Як перевірити модель',
+    notes: [
+      ['Я нічого не заробляю на цьому посиланні', 'Воно не партнерське, а Vikno не пов’язаний із GeekMagic.'],
+      ['Обладнання може змінитися', 'Під тією самою назвою і фото може бути інший чип, на якому Vikno не працюватиме. Звірте характеристики перед купівлею.'],
+      ['Що перевірено', 'Vikno перевірено на старішому звичайному SmallTV. Для Ultra вказано таке саме обладнання, але Vikno на ньому ще не випробовували.'],
+    ],
   },
   steps: {
     h: 'Три кроки до запуску',

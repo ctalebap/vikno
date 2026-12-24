@@ -185,6 +185,19 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
       </div>
     </section>
 
+    <section class="blue" id="device">
+      <div class="wrap">
+        <div class="split head"><h2>{w.device.h}</h2><p>{w.device.p}</p></div>
+        <div class="split">
+          <div>
+            <dl class="spec">{w.device.spec.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+            <p class="go"><a class="btn pale" href="https://geekmagic.cc/products/smalltv-ultra/">{w.device.buy}</a><a class="btn line" href={to('device')}>{w.device.more}</a></p>
+          </div>
+          <ul class="notes">{w.device.notes.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ul>
+        </div>
+      </div>
+    </section>
+
     <section class="sun">
       <div class="wrap">
         <h2>{w.steps.h}</h2>
@@ -322,6 +335,14 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .tile img { width: 136px; height: 56px; image-rendering: pixelated; }
   .soon { display: flex; align-items: center; gap: 14px; color: #8fb8ff; font-size: 40px; font-weight: 600; line-height: 1; }
   .soon svg { width: 52px; }
+
+  .spec > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 16px; padding-block: 13px; border-bottom: 1px solid #ffffff40; font-size: clamp(17px, 1.6vw, 20px); }
+  .spec dd { font-weight: 600; }
+  .btn.pale { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  .btn.pale:hover { background: #ffd766; }
+  .notes { list-style: none; }
+  .notes li + li { margin-top: 26px; }
+  .notes p { margin-top: 6px; }
 
   .who ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(24px, 4vw, 56px); list-style: none; }
   .who li a { font-size: clamp(21px, 2.1vw, 27px); font-weight: 600; line-height: 1.2; color: var(--blue); text-decoration-thickness: 2px; }

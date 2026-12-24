@@ -35,6 +35,15 @@ The four screen pictures are drawn by the clock's own code, with example data.
 You need a GeekMagic SmallTV with an ESP8266. The SmallTV-ultra has the same
 hardware but has not been tested. The ESP32 models do not work with Vikno.
 
+| Chip | Memory | Screen | Wi-Fi |
+| --- | --- | --- | --- |
+| ESP8266 | 4 MB flash | 1.54″, 240 × 240, ST7789 | 2.4 GHz |
+
+The maker's page for the current model is
+[GeekMagic SmallTV Ultra](https://geekmagic.cc/products/smalltv-ultra/). I earn nothing
+from this link. The hardware may change under the same name and stop being compatible,
+so [check the specification](docs/vikno/content/docs/device.md) before you buy.
+
 1. Download `vikno-firmware.bin` from [Releases](https://github.com/ctalebap/vikno/releases)
    and upload it at `http://<clock address>/update`. This replaces the stock
    firmware, so [save a copy first](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#uart-header-for-recovery-or-a-direct-install)

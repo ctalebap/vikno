@@ -9,7 +9,8 @@ app, the clock shows only the time and the weather.
 
 You need a GeekMagic SmallTV with an ESP8266 and a 2.4 GHz Wi-Fi network. The
 SmallTV-ultra has the same hardware, but Vikno has been tested only on the plain
-SmallTV. The ESP32 models do not work with it.
+SmallTV. The ESP32 models do not work with it. [Which clock to buy](/vikno/device/)
+shows how to check yours.
 
 ## 1. Put the firmware on the clock
 

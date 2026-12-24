@@ -22,6 +22,7 @@ export default defineConfig({
       editLink: { baseUrl: 'https://github.com/ctalebap/vikno/edit/main/docs/' },
       sidebar: [
         { label: 'Home', translations: { uk: 'Головна' }, link: '/' },
+        { label: 'Which clock to buy', translations: { uk: 'Який годинник купити' }, link: '/device/' },
         { label: 'Install', translations: { uk: 'Встановлення' }, link: '/install/' },
         { label: 'Windows app', translations: { uk: 'Застосунок для Windows' }, link: '/app/' },
         { label: 'Reading the screen', translations: { uk: 'Що на екрані' }, link: '/screen/' },
