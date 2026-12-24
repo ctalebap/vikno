@@ -22,7 +22,7 @@ your Wi-Fi.
 
 With AI accounts, the icon has a bar for each, in the account's
 colour. Yellow means that you are ahead of pace, as on the clock. Without accounts
-it is a small orange window. Point at it to see the numbers.
+it is the Vikno window. Point at it to see the numbers.
 
 ## The menu
 
