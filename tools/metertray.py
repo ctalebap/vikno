@@ -188,9 +188,10 @@ def make_icon(bars=()):
     image = Image.new("RGBA", (64, 64))
     draw = ImageDraw.Draw(image)
     if not bars:
-        draw.rounded_rectangle((6, 6, 57, 57), radius=8, outline="#ffa500", width=7)
-        draw.line((32, 6, 32, 57), fill="#ffa500", width=6)
-        draw.line((6, 32, 57, 32), fill="#ffa500", width=6)
+        # The logo, docs/vikno/public/favicon.svg.
+        draw.rounded_rectangle((2, 2, 61, 61), radius=16, fill="#15233f")
+        for x, y, color in ((12, 12, "#6ea0ff"), (34, 12, "#6ea0ff"), (12, 34, "#6ea0ff"), (34, 34, "#ffc933")):
+            draw.rounded_rectangle((x, y, x + 17, y + 17), radius=4, fill=color)
         return image
     left, width = 2, 60
     height, gap = (30, 4) if len(bars) < 3 else (16, 8)
