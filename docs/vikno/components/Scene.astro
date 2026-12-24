@@ -1,0 +1,42 @@
+---
+// The clock on a windowsill. The colours come from the variables in Home.astro,
+// so the same drawing serves midday and evening.
+const { base, alt } = Astro.props;
+---
+<svg viewBox="0 0 640 620" role="img" aria-label={alt}>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)" /><stop offset="1" style="stop-color:var(--sky2)" /></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b3040" /><stop offset="1" stop-color="#12151e" /></linearGradient>
+    <clipPath id="glass"><rect x="62" y="42" width="516" height="430" rx="6" /></clipPath>
+  </defs>
+  <rect x="44" y="30" width="572" height="470" rx="16" style="fill:var(--wall2)" />
+  <rect x="30" y="12" width="580" height="490" rx="16" style="fill:var(--frame)" />
+  <g clip-path="url(#glass)">
+    <rect x="62" y="42" width="516" height="430" fill="url(#sky)" />
+    <g class="stars" fill="#fff"><circle cx="110" cy="86" r="2.5" /><circle cx="196" cy="128" r="2" /><circle cx="262" cy="70" r="2.5" /><circle cx="372" cy="100" r="2" /><circle cx="540" cy="180" r="2.5" /><circle cx="418" cy="176" r="2" /><circle cx="90" cy="196" r="2" /></g>
+    <circle class="sun" cx="482" cy="112" r="38" fill="#ffe07a" />
+    <path class="moon" d="M492 74a40 40 0 1 0 32 60 34 34 0 0 1-32-60z" fill="#fff3cf" />
+    <g style="fill:var(--cloud)"><path d="M96 158a26 26 0 0 1 28-30 38 38 0 0 1 70-6 30 30 0 0 1 38 36z" /><path d="M390 206a20 20 0 0 1 22-22 30 30 0 0 1 54-4 24 24 0 0 1 30 26z" /></g>
+    <path d="M62 330Q150 236 262 292T450 262T578 300V472H62z" style="fill:var(--hill1)" />
+    <path d="M62 380Q190 300 340 352T578 330V472H62z" style="fill:var(--hill2)" />
+    <g style="fill:var(--house)"><path d="M452 342v-44l30-26 30 26v44z" /><path d="M508 342v-30h42v30z" /></g>
+    <g style="fill:var(--lamp)"><rect x="470" y="304" width="10" height="13" /><rect x="486" y="304" width="10" height="13" /><rect x="524" y="320" width="10" height="11" /></g>
+    <path d="M62 424Q220 352 400 396T578 382V472H62z" style="fill:var(--hill3)" />
+    <path d="M508 340Q500 372 540 392T578 440V472H470Q520 420 490 388T496 340z" style="fill:var(--path)" />
+    <g style="stroke:var(--tree)" stroke-width="7" stroke-linecap="round" fill="none"><path d="M112 418V262M112 346L82 306M112 326L144 284M112 300L96 270M144 284V262M82 306V282" /></g>
+    <g class="walker" stroke="#15233f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="532" cy="354" r="5" fill="#15233f" stroke-width="4" /><path d="M532 366L529 388L520 408M529 388L540 398V410M531 370L520 382M531 370L543 380" /></g>
+  </g>
+  <g style="fill:var(--frame)"><rect x="310" y="36" width="20" height="440" /><rect x="58" y="226" width="524" height="16" /></g>
+  <g style="fill:var(--shade)"><rect x="330" y="42" width="5" height="184" /><rect x="330" y="242" width="5" height="230" /><rect x="62" y="242" width="248" height="5" /><rect x="335" y="242" width="243" height="5" /></g>
+  <rect x="8" y="560" width="624" height="22" rx="6" style="fill:var(--wall2)" />
+  <rect x="0" y="498" width="640" height="68" rx="10" style="fill:var(--sill)" />
+  <rect x="0" y="546" width="640" height="20" rx="8" style="fill:var(--shade)" />
+  <path d="M140 540H500L560 524H470z" fill="#15233f" opacity=".28" />
+  <path d="M424 246L452 268V516L424 540z" fill="url(#side)" />
+  <rect x="128" y="242" width="300" height="300" rx="30" fill="#2b3040" />
+  <rect x="134" y="245" width="288" height="40" rx="26" fill="#454c61" /><rect x="132" y="249" width="292" height="289" rx="27" fill="#2b3040" />
+  <rect x="146" y="260" width="264" height="264" rx="12" fill="#000" />
+  <image class="s-day" href={`${base}/images/day.png`} x="158" y="272" width="240" height="240" />
+  <image class="s-eve" href={`${base}/images/tomorrow.png`} x="158" y="272" width="240" height="240" />
+  <g><ellipse cx="545" cy="538" rx="46" ry="7" fill="#15233f" opacity=".25" /><path d="M573 482h12a18 18 0 0 1 0 36h-14" fill="none" stroke="#1f51bd" stroke-width="9" /><path d="M496 466h82v52a20 20 0 0 1-20 20h-42a20 20 0 0 1-20-20z" fill="#2d66dd" /><path d="M556 466h22v52a20 20 0 0 1-20 20h-10q8-6 8-20z" fill="#1f51bd" /><ellipse cx="537" cy="466" rx="41" ry="8" fill="#17397f" /></g>
+</svg>
