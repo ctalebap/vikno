@@ -234,12 +234,12 @@ const ticks = [6, 9, 12, 15, 18, 21, 24];
   .split p + p, h2 + p { margin-top: 16px; }
   .head { align-items: end; margin-bottom: clamp(36px, 5vw, 64px); }
 
-  .hero { --wall: var(--yellow); --wall2: #e9ad10; --text: var(--ink); --frame: #fff; --sill: #fff; --shade: #dfe3ec; --sky1: #4f93ee; --sky2: #cfe6ff; --cloud: #fff; --hill1: #9fbfe6; --hill2: #7fae8c; --hill3: #5d9468; --house: #f7efe2; --lamp: #35507e; --path: #ead9ae; --tree: #4d3b33; background: var(--wall); color: var(--text); padding-bottom: clamp(40px, 5vw, 72px); }
-  .hero[data-time='evening'] { --wall: #14275a; --wall2: #0c1a40; --text: #fff; --frame: #d5dcf0; --sill: #c5cee8; --shade: #98a5c9; --sky1: #0a1231; --sky2: #40518f; --cloud: #51619b; --hill1: #2f3f77; --hill2: #213063; --hill3: #172450; --house: #101a3d; --lamp: #ffc933; --path: #3a4a80; --tree: #0b1330; }
+  .hero { --wall: var(--yellow); --wall2: #e9ad10; --text: var(--ink); --frame: #fff; --sill: #fff; --shade: #dfe3ec; --sky1: #4f93ee; --sky2: #cfe6ff; --cloud: #fff; --hill1: #9fbfe6; --hill2: #7fae8c; --hill3: #5d9468; --house: #f7efe2; --lamp: #35507e; --path: #ead9ae; --trunk: #6b4a35; --fir: #2f7d4f; --fir2: #23663f; --wire: #1c5434; --star: #ffd84a; background: var(--wall); color: var(--text); padding-bottom: clamp(40px, 5vw, 72px); }
+  .hero[data-time='evening'] { --wall: #14275a; --wall2: #0c1a40; --text: #fff; --frame: #d5dcf0; --sill: #c5cee8; --shade: #98a5c9; --sky1: #0a1231; --sky2: #40518f; --cloud: #51619b; --hill1: #2f3f77; --hill2: #213063; --hill3: #172450; --house: #101a3d; --lamp: #ffc933; --path: #3a4a80; --trunk: #1c1a2c; --fir: #1d5a45; --fir2: #154636; --wire: #0e3327; --star: #ffe88f; }
   .hero svg { display: block; width: 100%; height: auto; }
   .hero image { image-rendering: auto; }
-  .stars, .moon, .s-eve, .hero[data-time='evening'] :is(.sun, .walker, .s-day) { display: none; }
-  .hero[data-time='evening'] :is(.stars, .moon, .s-eve) { display: inline; }
+  .stars, .moon, .glow, .s-eve, .hero[data-time='evening'] :is(.sun, .walker, .s-day) { display: none; }
+  .hero[data-time='evening'] :is(.stars, .moon, .glow, .s-eve) { display: inline; }
   header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 28px; padding-block: 20px; }
   .logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; text-decoration: none; }
   nav { display: flex; flex-wrap: wrap; gap: 0 24px; margin-left: auto; }
