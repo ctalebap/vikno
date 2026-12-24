@@ -14,7 +14,8 @@
 .header { border-bottom-color: transparent; background: #ffc933; }
 .header .site-title, .header .social-icons a, .header starlight-lang-select label, .header starlight-theme-select label { color: #15233f; }
 .header .right-group select, .header .right-group select:hover { color: #15233f; }
-.header .right-group option { color: initial; background: initial; }
+.header .right-group option { color: var(--sl-color-white); background-color: var(--sl-color-bg-nav); }
+.header starlight-lang-select label { --sl-select-width: 8.5em !important; }
 .site-title img { height: 1.7rem; }
 .sl-markdown-content h2 { margin-top: 2.4em; }
 /* The screens look like the clock. */
