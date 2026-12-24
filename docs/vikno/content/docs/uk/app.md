@@ -65,7 +65,7 @@ you@example.com https://calendar.example.com/private/basic.ics
 
 ## Що потрібно
 
-- Windows і Python 3.10 або новіший.
+- Windows і Python 3.11 або новіший.
 - Для Claude: Claude Code із виконаним входом на цьому комп’ютері.
 - Для Codex: застосунок Codex або його інструмент командного рядка, також із входом.
 - Для Antigravity (експериментально): `agy` 1.5.22 або новіший із виконаним входом.

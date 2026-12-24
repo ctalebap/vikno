@@ -87,12 +87,12 @@ foreach ($candidate in @(, @('py', '-3')) + @(, @('python')) + @(, @('python3'))
     if (!(Get-Command $candidate[0] -ErrorAction SilentlyContinue)) { continue }
     $extra = @($candidate | Select-Object -Skip 1)
     try {
-        $path = & $candidate[0] @extra -c 'import sys, venv; print(sys.executable if sys.version_info >= (3, 10) else str())'
+        $path = & $candidate[0] @extra -c 'import sys, venv; print(sys.executable if sys.version_info >= (3, 11) else str())'
     } catch { continue }
     if ($LASTEXITCODE -eq 0 -and $path) { $python = "$path".Trim(); break }
 }
 if (!$python) {
-    throw "Python 3.10 or newer is needed. Install it with 'winget install Python.Python.3.13', open a new window and run this again."
+    throw "Python 3.11 or newer is needed. Install it with 'winget install Python.Python.3.13', open a new window and run this again."
 }
 
 # ---- Files ----
@@ -104,7 +104,7 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Set-Content -LiteralPath $marker -Value 'Installed by install-tray.ps1. Remove with: install-tray.ps1 -Uninstall'
 if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }
 New-Item -ItemType Directory -Path $app | Out-Null
-foreach ($file in 'metertray.py', 'dayplanner.py', 'claudemeter.py', 'codexmeter.py', 'antigravitymeter.py', 'requirements-tray.txt') {
+foreach ($file in 'metertray.py', 'dayplanner.py', 'claudemeter.py', 'codexmeter.py', 'antigravitymeter.py', 'helpers.py', 'requirements-tray.txt') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $app -Recurse
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
@@ -136,12 +136,14 @@ Write-Host "Clock: $Clock"
 
 # ---- Accounts ----
 $arguments = "`"app\metertray.py`" --clock $Clock"
-$claudeSignedIn = Test-Path -LiteralPath (Join-Path $HOME '.claude\.credentials.json')
-if (!$NoClaude -and $claudeSignedIn -and
-    (Confirm-Choice 'Show Claude usage? This uses the Claude Code sign-in on this computer.')) {
+# npm keeps claude.exe off PATH.
+$npmClaude = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin'
+$claudeFound = (Get-Command claude.exe -ErrorAction SilentlyContinue) -or
+    (Test-Path -LiteralPath (Join-Path $npmClaude 'claude.exe')) -or
+    (Test-Path -LiteralPath (Join-Path $HOME '.local\bin\claude.exe'))
+if (!$NoClaude -and $claudeFound -and
+    (Confirm-Choice 'Show Claude usage? This asks Claude Code on this computer.')) {
     $arguments += ' --claude'
-    # The tray app starts claude.exe to renew an expired sign-in. npm keeps it off PATH.
-    $npmClaude = Join-Path $env:APPDATA 'npm\node_modules\@anthropic-ai\claude-code\bin'
     if (!(Get-Command claude.exe -ErrorAction SilentlyContinue) -and
         (Test-Path -LiteralPath (Join-Path $npmClaude 'claude.exe'))) {
         $arguments += " --claude-bin `"$npmClaude`""

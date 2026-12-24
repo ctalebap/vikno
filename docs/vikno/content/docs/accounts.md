@@ -9,7 +9,9 @@ page to hide it.
 
 ![The screen with three accounts](/vikno/images/three.png)
 
-- **Claude** uses the Claude Code sign-in on your computer.
+- **Claude** asks Claude Code on your computer for its `/usage` report every five
+  minutes. It sends no prompt and never reads the sign-in. It needs a subscription
+  and a recent Claude Code.
 - **Codex** asks the Codex app or command-line tool on your computer.
 - **Antigravity** is experimental. It needs `agy` 1.5.22 or newer, signed in, and
   the tray app asks it every 10 minutes. It sends no prompt and never reads the

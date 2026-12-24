@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 import logging
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -14,7 +15,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import dayplanner
-from dayplanner import Planner, intervals, opportunity, retry_delay, show_tomorrow, timeline
+from dayplanner import Planner, opportunity, read_events, retry_delay, show_tomorrow, timeline
 import metertray
 
 ZONE = ZoneInfo("Europe/Kyiv")
@@ -49,12 +50,11 @@ class Client:
         self.feeds = feeds
         self.calls = 0
 
-    def get(self, url, **_):
+    def download(self, url):
         self.calls += 1
-        content = self.feeds[url]
-        if content is None:
+        if self.feeds[url] is None:
             raise httpx.ConnectError("offline")
-        return httpx.Response(200, content=content, request=httpx.Request("GET", url))
+        return self.feeds[url]
 
 
 class PlannerCase(unittest.TestCase):
@@ -70,23 +70,21 @@ class PlannerCase(unittest.TestCase):
                 raise httpx.ConnectError("offline")
             return rows(self.now), sun(self.now)
 
-        for target, value in (("datetime", fake), ("forecast", load), ("read_feeds", lambda: self.feeds)):
+        for target, value in (("datetime", fake), ("forecast", load), ("read_feeds", lambda: self.feeds),
+                              ("download", Client.download), ("read_safely", self.read_here)):
             patch = mock.patch.object(dayplanner, target, value)
             patch.start()
             self.addCleanup(patch.stop)
-        # isinstance() in intervals needs the real class.
-        real = mock.patch.object(dayplanner, "intervals", self.real_intervals)
-        real.start()
-        self.addCleanup(real.stop)
         clock = mock.patch.object(dayplanner.time, "monotonic", lambda: self.tick)
         clock.start()
         self.addCleanup(clock.stop)
         self.planner = Planner("http://clock.test")
 
     @staticmethod
-    def real_intervals(raw, now, address):
+    def read_here(raw, now, address):
+        # isinstance() in read_events needs the real class.
         with mock.patch.object(dayplanner, "datetime", datetime):
-            return list(intervals(raw, now, address))
+            return read_events(raw, now, address)
 
     def sample(self, client, tomorrow=True):
         return self.planner.sample(client, CLOCK, True, tomorrow)
@@ -105,6 +103,14 @@ class PlannerCase(unittest.TestCase):
         client.feeds[FEED[1]] = ics()
         self.tick += 56
         self.assertEqual(self.sample(client)[:181], "0" * 180 + "w")
+
+    def test_unreadable_event_keeps_the_day_but_hides_walks(self):
+        broken = b"BEGIN:VEVENT\r\nUID:x\r\nDTSTART:garbage\r\nEND:VEVENT\r\nEND:VCALENDAR"
+        client = Client({FEED[1]: ics((at(16), at(17), "")).replace(b"END:VCALENDAR", broken)})
+        plan = self.sample(client)
+        self.assertEqual(plan[100:110], "2" * 10)
+        self.assertNotEqual(plan[180], "w")
+        self.assertIn("1 event not readable", self.planner.summary)
 
     def test_one_failed_feed_keeps_the_others_current(self):
         self.feeds = [FEED, OTHER]
@@ -162,6 +168,72 @@ class PlannerCase(unittest.TestCase):
         plan = self.sample(client)
         self.assertEqual((plan[29:41], plan[-1]), ("0" + "2" * 10 + "0", "t"))
         self.assertEqual(self.sample(client, tomorrow=False)[:180], "0" * 180)
+
+
+class HostileCalendarCase(unittest.TestCase):
+    """Anyone can send an invitation, so no event may stop the others or the app."""
+
+    GOOD = (at(15), at(16), "")
+    SPAN = "DTSTART:20200101T100000Z\r\nDTEND:20200101T100001Z\r\n"
+
+    def read(self, extra, reader=read_events):
+        raw = ics(self.GOOD).replace(b"END:VCALENDAR", (
+            f"BEGIN:VEVENT\r\nUID:x\r\n{extra}\r\nEND:VEVENT\r\nEND:VCALENDAR").encode())
+        events, skipped = reader(raw, at(12), "")
+        return [(begin, end) for begin, end, _ in events], skipped
+
+    def test_bad_events_are_skipped_and_counted(self):
+        for extra in ("DTSTART:garbage\r\nDTEND:20261223T150000Z", "SUMMARY:no start",
+                      "DTSTART:20261223T150000Z\r\nDURATION:P99999999999D",
+                      "DTSTART:20261223T150000Z\r\nDTEND:20261223T160000Z\r\nRRULE:FREQ=NOPE",
+                      self.SPAN + "RRULE:FREQ=SECONDLY", self.SPAN + "RRULE:FREQ=MINUTELY",
+                      self.SPAN + "RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30",
+                      self.SPAN + "RRULE:FREQ=DAILY;BYMINUTE=" + ",".join(map(str, range(60)))):
+            with self.subTest(extra):
+                self.assertEqual(self.read(extra), ([self.GOOD[:2]], 1))
+
+    def test_a_broken_event_long_ago_does_not_count(self):
+        self.assertEqual(self.read("DTSTART:20200101T100000Z\r\nDTEND:garbage"), ([self.GOOD[:2]], 0))
+
+    def test_reads_in_a_process_of_its_own(self):
+        self.assertEqual(self.read("DTSTART:garbage", dayplanner.read_safely), ([self.GOOD[:2]], 1))
+        with self.assertRaises(ValueError):
+            dayplanner.read_safely(b"<html>sign in</html>", at(12), "")
+
+    def test_a_calendar_that_takes_too_long_is_ended(self):
+        with mock.patch.object(dayplanner, "READ_SECONDS", 0.01), self.assertRaises(subprocess.TimeoutExpired):
+            dayplanner.read_safely(ics(self.GOOD), at(12), "")
+
+
+class DownloadCase(unittest.TestCase):
+    def fetch(self, answers):
+        self.asked = []
+
+        def answer(request):
+            self.asked.append(str(request.url))
+            return answers[str(request.url)]
+
+        with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+            return dayplanner.download(client, "https://a.test/secret")
+
+    @staticmethod
+    def moved(to):
+        return httpx.Response(302, headers={"Location": to})
+
+    def test_follows_https_only(self):
+        good = httpx.Response(200, content=b"x")
+        self.assertEqual(self.fetch({"https://a.test/secret": self.moved("https://b.test/"), "https://b.test/": good}), b"x")
+        with self.assertRaises(ValueError):
+            self.fetch({"https://a.test/secret": self.moved("http://a.test/secret")})
+        self.assertEqual(self.asked, ["https://a.test/secret"])
+
+    def test_limits(self):
+        with self.assertRaises(ValueError):
+            self.fetch({"https://a.test/secret": self.moved("https://a.test/secret")})
+        with mock.patch.object(dayplanner, "FEED_LIMIT", 3), self.assertRaises(ValueError):
+            self.fetch({"https://a.test/secret": httpx.Response(200, content=b"four")})
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.fetch({"https://a.test/secret": httpx.Response(404)})
 
 
 class ClockSettingsCase(unittest.TestCase):
@@ -246,7 +318,7 @@ class RulesCase(unittest.TestCase):
         raw = ics((at(8), at(9), "TRANSP:TRANSPARENT\r\n"), (at(8, 30), at(9, 30), ""),
                   (at(11), at(12), "STATUS:CANCELLED\r\n"),
                   (at(15, day=1), at(16, day=1), "RRULE:FREQ=DAILY\r\n"))
-        strip, _ = timeline(intervals(raw, at(7), ""), at(7))
+        strip, _ = timeline(read_events(raw, at(7), "")[0], at(7))
         self.assertEqual((strip[20:25], strip[25:35], strip[50:60], strip[90:100]),
                          ("1" * 5, "2" * 10, "0" * 10, "2" * 10))
 

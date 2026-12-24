@@ -3,7 +3,7 @@ title: Збирання з коду
 description: Як зібрати прошивку Vikno і запустити застосунок із копії проєкту.
 ---
 
-Вам потрібні Windows, Python 3.10 або новіший, Node.js і
+Вам потрібні Windows, Python 3.11 або новіший, Node.js і
 [PlatformIO](https://platformio.org/). У теці проєкту виконайте:
 
 ```powershell

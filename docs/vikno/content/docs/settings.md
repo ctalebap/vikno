@@ -17,7 +17,8 @@ The preview shows changes before you save them.
 - **Brightness:** one level, a dimmer one at night, or follow sunrise and sunset.
 - **Advanced:** screen orientation, colours, and addresses for your own helpers.
 - **Wi-Fi:** up to four networks and the setup hotspot.
-- **System:** status, updates, backup, password, restart and reset.
+- **System:** status, updates, backup, password, restart and reset. The clock has
+  [no password at first](/vikno/privacy/#on-your-own-network).
 
 ## Update the clock
 
