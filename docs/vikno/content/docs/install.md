@@ -71,8 +71,8 @@ You need Python 3.11 or newer. If you do not have it:
 winget install Python.Python.3.13
 ```
 
-Then [download this project](https://github.com/ctalebap/vikno/archive/refs/heads/main.zip),
-unpack it and double-click `tools\install-tray.cmd`. It finds
+Then [download the Windows app](https://github.com/ctalebap/vikno/releases/latest/download/vikno-windows.zip),
+unpack it and double-click `install-tray.cmd` in the `Vikno` folder. It finds
 the clock, asks which accounts to show, and starts the app at every sign-in. It
 needs no administrator rights.
 
@@ -95,11 +95,12 @@ last location it read.
 
 ### Update or remove it
 
-Run `tools\install-tray.cmd` again from a newer download to update.
-Your start-up choice stays. To remove it:
+Run `install-tray.cmd` again from a newer download to update.
+Your start-up choice stays. To remove it,
+run this in the unpacked `Vikno` folder:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Uninstall
+powershell -ExecutionPolicy Bypass -File .\install-tray.ps1 -Uninstall
 ```
 
 This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
@@ -117,7 +118,7 @@ This keeps your calendar list in `%USERPROFILE%\.smalltv-calendars.txt`.
 ## If something does not work
 
 - **No clock found:** connect the computer and the clock to the same network, or
-  pass the address: `tools\install-tray.cmd -Clock 192.0.2.10`.
+  pass the address: `.\install-tray.cmd -Clock 192.0.2.10`.
 - **No readings:** look in `%USERPROFILE%\.vikno\meters.log`.
 - **No Claude readings:** run `claude` in a terminal, then `/usage`. If it shows no
   limits, sign in or update Claude Code, and choose **Refresh all**.

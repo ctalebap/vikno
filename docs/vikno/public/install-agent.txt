@@ -80,11 +80,11 @@ you then.
 Afterwards the user opens the new address in a browser and searches for their city.
 
 5. WINDOWS APP
-- Download and unpack:
-    https://github.com/ctalebap/vikno/archive/refs/heads/main.zip
+- Download, check against SHA256SUMS.txt and unpack:
+    https://github.com/ctalebap/vikno/releases/latest/download/vikno-windows.zip
 - Ask whether to show Claude usage and Codex usage.
-- In the unpacked folder, run:
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Clock <address> -Yes
+- In the unpacked Vikno folder, run:
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\install-tray.ps1 -Clock <address> -Yes
   Add -NoClaude or -NoCodex for each one the user does not want. Do not run
   install-tray.cmd: it waits for a key press. No administrator rights are needed.
 

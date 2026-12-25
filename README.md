@@ -52,8 +52,8 @@ so [check the specification](docs/vikno/content/docs/device.md) before you buy.
    if you may want it back.
 2. Join the clock's `SmallTV-Setup` Wi-Fi, choose your network, then open the
    address on the screen and search for your city.
-3. On Windows, double-click `tools\install-tray.cmd` to add your calendar and AI
-   accounts.
+3. On Windows, download `vikno-windows.zip` from the same Releases page, unpack it
+   and double-click `install-tray.cmd` to add your calendar and AI accounts.
 
 The [install guide](docs/vikno/content/docs/install.md) has every step. See also
 [reading the screen](docs/vikno/content/docs/screen.md),

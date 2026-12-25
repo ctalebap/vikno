@@ -22,7 +22,7 @@ description: Як показувати Claude, Codex, Antigravity, інший с
 її знову. Щоб увімкнути Antigravity без запитань, виконайте:
 
 ```powershell
-tools\install-tray.cmd -Yes -Antigravity
+.\install-tray.cmd -Yes -Antigravity
 ```
 
 ## Інший сервіс

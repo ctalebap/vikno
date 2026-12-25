@@ -21,7 +21,7 @@ The installer asks which ones to show. Run it again to change your answer. To
 turn Antigravity on without questions, run:
 
 ```powershell
-tools\install-tray.cmd -Yes -Antigravity
+.\install-tray.cmd -Yes -Antigravity
 ```
 
 ## Another service

@@ -360,6 +360,9 @@ jobs:
           copy .pio/build/smalltv_loader/firmware.bin dist/smalltv-mod-loader.bin
           copy .pio/build/smalltv_dashboard/firmware.bin dist/vikno-firmware.bin
 
+      - name: Pack the Windows app
+        run: python3 tools/make_windows_zip.py dist/vikno-windows.zip
+
       # Image headroom. Prints image / size / slot / free for every env and fails
       # when one has less than 8192 B left in its app slot. Slot sizes are read
       # from the env's partition CSV or linker script, see tools/ci_checks.py.
@@ -416,7 +419,7 @@ jobs:
       # only sets the body when it creates the release.
       # So that a download can be checked before it goes on a clock.
       - name: Write checksums
-        run: cd dist && sha256sum vikno-firmware.bin smalltv-mod-loader.bin > SHA256SUMS.txt
+        run: cd dist && sha256sum vikno-firmware.bin smalltv-mod-loader.bin vikno-windows.zip > SHA256SUMS.txt
 
       - name: Attach to release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
@@ -425,6 +428,7 @@ jobs:
           files: |
             dist/vikno-firmware.bin
             dist/smalltv-mod-loader.bin
+            dist/vikno-windows.zip
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: true

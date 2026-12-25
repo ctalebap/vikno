@@ -45,6 +45,7 @@ def test_commands(tree):
     commands = [
         [PY, "tools/ci_checks.py", "assets"],
         [PY, "tools/gzip_webui.py", "--check"],
+        [PY, "tools/make_windows_zip.py", "dist/vikno-windows.zip"],
         [PY, "tests/dashboard/test_dayplanner.py"],
         [PY, "tests/dashboard/test_claudemeter.py"],
         [PY, "tests/dashboard/test_antigravitymeter.py"],

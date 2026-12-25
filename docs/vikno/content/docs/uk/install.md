@@ -80,8 +80,8 @@ Vikno складається з двох частин: прошивки для �
 winget install Python.Python.3.13
 ```
 
-Далі [завантажте проєкт](https://github.com/ctalebap/vikno/archive/refs/heads/main.zip),
-розпакуйте його і двічі клацніть `tools\install-tray.cmd`. Програма знайде
+Далі [завантажте застосунок для Windows](https://github.com/ctalebap/vikno/releases/latest/download/vikno-windows.zip),
+розпакуйте архів і двічі клацніть `install-tray.cmd` у папці `Vikno`. Програма знайде
 годинник, запитає, які акаунти показувати, і налаштує запуск застосунку під час
 входу в Windows. Права адміністратора не потрібні.
 Програма говорить українською, якщо українська — мова вашої Windows.
@@ -108,11 +108,12 @@ winget install Python.Python.3.13
 
 ### Оновлення та видалення
 
-Щоб оновити застосунок, завантажте новішу версію проєкту і знову запустіть
-`tools\install-tray.cmd`. Ваш вибір щодо автозапуску збережеться. Щоб видалити:
+Щоб оновити застосунок, завантажте його новішу версію і знову запустіть
+`install-tray.cmd`. Ваш вибір щодо автозапуску збережеться. Щоб видалити
+застосунок, виконайте в розпакованій папці `Vikno`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Uninstall
+powershell -ExecutionPolicy Bypass -File .\install-tray.ps1 -Uninstall
 ```
 
 Список календарів залишиться у файлі `%USERPROFILE%\.smalltv-calendars.txt`.
@@ -132,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-tray.ps1 -Uninstall
 ## Якщо щось не працює
 
 - **Годинник не знайдено:** під’єднайте комп’ютер і годинник до однієї мережі або
-  вкажіть адресу: `tools\install-tray.cmd -Clock 192.0.2.10`.
+  вкажіть адресу: `.\install-tray.cmd -Clock 192.0.2.10`.
 - **Немає даних:** перегляньте `%USERPROFILE%\.vikno\meters.log`.
 - **Немає даних Claude:** запустіть у терміналі `claude`, а потім введіть `/usage`.
   Якщо лімітів немає, увійдіть або оновіть Claude Code і виберіть **Оновити все**.
