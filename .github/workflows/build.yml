@@ -422,7 +422,7 @@ jobs:
         run: cd dist && sha256sum vikno-firmware.bin smalltv-mod-loader.bin vikno-windows.zip > SHA256SUMS.txt
 
       - name: Attach to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           # The other images belong to upstream's releases.
           files: |
