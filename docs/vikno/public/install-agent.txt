@@ -26,7 +26,9 @@ RULES
 
 2. AGREEMENT AND BACKUP
 Tell the user that Vikno replaces the original firmware, which is not published,
-so there is no way back without a backup. Then ask whether they want a backup. It
+so there is no way back without a backup. Also tell them that a failed update can
+leave the clock unable to start, and that the repair then needs an opened case and a
+3.3 V USB-UART adapter. Then ask whether they want a backup. It
 needs a 3.3 V USB-UART adapter and opening the case; the clock's USB-C port only
 gives power, and a backup over Wi-Fi is not possible.
 If they do not want one, get a clear yes to flash without it.

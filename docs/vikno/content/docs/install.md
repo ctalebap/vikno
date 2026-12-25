@@ -12,6 +12,15 @@ SmallTV-ultra has the same hardware, but Vikno has been tested only on the plain
 SmallTV. The ESP32 models do not work with it. [Which clock to buy](/vikno/device/)
 shows how to check yours.
 
+:::caution[If an update fails, the repair needs wires]
+Installing or updating the firmware can leave the clock unable to start. This
+happened to our test clock after an update to an unreleased version, and the cause
+is not known. The USB-C port only gives power, so the repair means opening the case
+and connecting a 3.3 V USB-UART adapter
+([how it works](https://giovi321.github.io/smalltv-mod/getting-started/flashing/#uart-header-for-recovery-or-a-direct-install)).
+Install Vikno only if you accept that risk.
+:::
+
 ## The simple way: ask an AI agent
 
 If you use an agent that can run commands on your Windows computer, such as Claude
