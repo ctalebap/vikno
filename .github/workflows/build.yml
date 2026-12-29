@@ -1,8 +1,9 @@
 name: build
 
 on:
+  # Only version tags, which the release job needs. An ordinary push to main
+  # builds nothing: start a run by hand (Actions > build > Run workflow).
   push:
-    branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
