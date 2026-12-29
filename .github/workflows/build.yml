@@ -1,12 +1,10 @@
 name: build
 
 on:
-  # Only version tags, which the release job needs. An ordinary push to main
-  # builds nothing: start a run by hand (Actions > build > Run workflow).
+  # Only version tags, which the release job needs. A push to main or a pull
+  # request builds nothing: start a run by hand (Actions > build > Run workflow).
   push:
     tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 # Read-only by default. The build runs code from the branch it builds (the

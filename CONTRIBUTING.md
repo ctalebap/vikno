@@ -49,8 +49,9 @@ node tests/dashboard/test_webui.js
 python tools/gzip_webui.py --check
 ```
 
-GitHub runs these and all the firmware tests on every pull request. In it, say
-whether you tried the change on a real clock.
+GitHub does not test pull requests by itself: a maintainer starts the full
+firmware build and tests by hand. In your pull request, say which checks you ran
+and whether you tried the change on a real clock.
 
 ## License
 
